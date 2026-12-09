@@ -24,6 +24,10 @@ const STEPS = [
     text: "En la categoría, pestaña Clases, elegí el mes con las flechas y agregá cada día que hubo (o va a haber) entrenamiento. Si te equivocaste de fecha, entrá a la clase y usá “Cambiar fecha o eliminar la clase”.",
   },
   {
+    title: "Planificá la clase",
+    text: "Entrá a la clase y abrí “Plan de la clase”: escribí qué vas a trabajar (un renglón por ejercicio) y tocá Guardar plan. Lo tenés a mano en la cancha, arriba de la asistencia. En la lista de clases, las que tienen plan dicen “Con plan”.",
+  },
+  {
     title: "Tomá asistencia",
     text: "Tocá la clase y marcá a los que vinieron (los demás quedan ausentes). Si vino un chico nuevo, agregalo ahí mismo con “Agregar un jugador que vino hoy”: aparece marcado presente. Al terminar, tocá Guardar.",
   },

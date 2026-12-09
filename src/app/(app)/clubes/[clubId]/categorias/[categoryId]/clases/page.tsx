@@ -51,7 +51,11 @@ async function Sessions({ params, searchParams }: Props) {
             items={sessions.map((session) => ({
               href: `${basePath}/${session.id}`,
               label: formatDate(session.held_on),
-              detail: "Tomar asistencia",
+              // US-306 AC4: cuáles tienen plan.
+              detail:
+                session.plan === null
+                  ? "Tomar asistencia"
+                  : "Tomar asistencia · Con plan",
             }))}
           />
         )}
