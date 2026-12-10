@@ -32,6 +32,10 @@ const STEPS = [
     text: "Tocá la clase y marcá a los que vinieron (los demás quedan ausentes). Si vino un chico nuevo, agregalo ahí mismo con “Agregar un jugador que vino hoy”: aparece marcado presente. Al terminar, tocá Guardar.",
   },
   {
+    title: "Revisá el mes en la grilla",
+    text: "Al entrar a la categoría ves la grilla del mes: un renglón por jugador y una columna por clase, con ✓ si vino y – si faltó, y cuántas veces vino en el mes. “Nuevo” marca a quien entró al club ese mes y “Baja” a quien dejó. Cambiá de mes con las flechas y tocá el día de una clase para corregir su asistencia.",
+  },
+  {
     title: "Si un jugador deja",
     text: "Tocá su nombre en el plantel y usá Dar de baja con la fecha. Cuenta como abandono en las estadísticas. Si vuelve, usá Volver a cargar.",
   },

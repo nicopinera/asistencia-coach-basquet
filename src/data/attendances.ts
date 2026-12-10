@@ -1,7 +1,14 @@
+import {
+  buildMonthGrid,
+  type GridAttendance,
+  type GridMembership,
+  type MonthGrid,
+} from "@/domain/grid";
+import { monthRange } from "@/domain/months";
 import { isActiveOn } from "@/domain/players";
 import { createClient } from "@/lib/supabase/server";
 import { listPlayers, type Player } from "./players";
-import type { Session } from "./sessions";
+import { listSessions, type Session } from "./sessions";
 
 export type AttendanceRow = { player: Player; present: boolean };
 
@@ -30,4 +37,69 @@ export async function getSessionAttendance(
   return memberships
     .filter((membership) => isActiveOn(membership, session.held_on))
     .map(({ player }) => ({ player, present: present.has(player.id) }));
+}
+
+/**
+ * US-303: grilla del mes de la categoría. Cuatro consultas en dos tandas (sin una por jugador):
+ * clases y pertenencias activas en el mes; después, las asistencias de esas clases y la primera
+ * alta en el club de esos jugadores (para "Nuevo", RN-09).
+ */
+export async function getMonthGrid(
+  categoryId: string,
+  month: string,
+): Promise<MonthGrid> {
+  const { from, to } = monthRange(month);
+  const supabase = await createClient();
+
+  // Activo en el mes (sección 2.1): alta ≤ último día (< 1° del mes siguiente) y sin baja o con
+  // baja ≥ 1° del mes. La pertenencia trae al jugador embebido (ver players.ts).
+  const [sessions, membershipsResult] = await Promise.all([
+    listSessions(categoryId, month),
+    supabase
+      .from("category_players")
+      .select("joined_on, left_on, player:players(id, first_name, last_name)")
+      .eq("category_id", categoryId)
+      .lt("joined_on", to)
+      .or(`left_on.is.null,left_on.gte.${from}`),
+  ]);
+  if (membershipsResult.error) throw membershipsResult.error;
+  // shortcut: cast a mano del embed (supabase-js lo tipa como lista; es un objeto).
+  const memberships = membershipsResult.data as unknown as GridMembership[];
+
+  const sessionIds = sessions.map((session) => session.id);
+  const playerIds = [...new Set(memberships.map((m) => m.player.id))];
+
+  const [attendances, firstJoins] = await Promise.all([
+    sessionIds.length === 0 || playerIds.length === 0
+      ? { data: [] as GridAttendance[], error: null }
+      : supabase
+          .from("attendances")
+          .select("session_id, player_id")
+          .in("session_id", sessionIds),
+    // Todas las pertenencias de esos jugadores en el club (RLS deja ver sólo las propias).
+    playerIds.length === 0
+      ? { data: [] as { player_id: string; joined_on: string }[], error: null }
+      : supabase
+          .from("category_players")
+          .select("player_id, joined_on")
+          .in("player_id", playerIds),
+  ]);
+  if (attendances.error) throw attendances.error;
+  if (firstJoins.error) throw firstJoins.error;
+
+  const firstClubJoinedOn: Record<string, string> = {};
+  for (const { player_id, joined_on } of firstJoins.data) {
+    const current = firstClubJoinedOn[player_id];
+    if (current === undefined || joined_on < current) {
+      firstClubJoinedOn[player_id] = joined_on;
+    }
+  }
+
+  return buildMonthGrid({
+    month,
+    sessions,
+    memberships,
+    attendances: attendances.data,
+    firstClubJoinedOn,
+  });
 }
