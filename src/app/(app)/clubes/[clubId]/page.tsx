@@ -7,10 +7,15 @@ import { EmptyState } from "@/components/EmptyState";
 import { LinkList } from "@/components/LinkList";
 import { NameForm } from "@/components/NameForm";
 import { SeasonPicker } from "@/components/SeasonPicker";
+import { TrialSessionsForm } from "@/components/TrialSessionsForm";
 import { listCategories } from "@/data/categories";
 import { createCategory } from "@/data/categories-actions";
 import { getClub } from "@/data/clubs";
-import { deleteClub, renameClub } from "@/data/clubs-actions";
+import {
+  deleteClub,
+  renameClub,
+  updateTrialSessions,
+} from "@/data/clubs-actions";
 import {
   currentSeasonYear,
   MIN_SEASON_YEAR,
@@ -85,6 +90,13 @@ async function ClubDetail({
           submitLabel="Renombrar"
           pendingLabel="Guardando…"
           variant="secondary"
+        />
+        {/* US-305: N de la prueba. El estado de cada jugador se calcula al leer, así que
+            cambiarlo recalcula a todos (AC6). key: se recrea con el valor guardado. */}
+        <TrialSessionsForm
+          key={club.trial_sessions}
+          action={updateTrialSessions.bind(null, club.id)}
+          trialSessions={club.trial_sessions}
         />
         <DeleteButton
           action={deleteClub.bind(null, club.id)}

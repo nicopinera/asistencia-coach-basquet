@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { clubErrorMessage } from "@/domain/club-errors";
+import {
+  clubErrorMessage,
+  trialSessionsErrorMessage,
+} from "@/domain/club-errors";
+import { parseTrialSessions } from "@/domain/trial";
 import { createClient } from "@/lib/supabase/server";
 import { readName } from "./form";
 
@@ -45,6 +49,36 @@ export async function renameClub(
     .update({ name: result.name })
     .eq("id", clubId);
   if (error) return { error: clubErrorMessage(error.code) };
+
+  refreshClubs();
+  return {};
+}
+
+/** Estado del form "Clases de prueba": `value` es lo escrito, para no perderlo si hubo error. */
+export type TrialSessionsState = { error?: string; value?: string };
+
+/**
+ * US-305: N del club ("Clases de prueba", 0 a 20). Se usa con .bind(null, clubId); RLS impide
+ * tocar clubes ajenos. AC6: el estado de prueba se calcula al leer, así que con refrescar alcanza
+ * para que todos los jugadores del club se recalculen.
+ */
+export async function updateTrialSessions(
+  clubId: string,
+  _prevState: TrialSessionsState,
+  formData: FormData,
+): Promise<TrialSessionsState> {
+  const field = formData.get("trial_sessions");
+  const raw = typeof field === "string" ? field : "";
+  const parsed = parseTrialSessions(raw);
+  if (!parsed.ok) return { error: parsed.error, value: raw };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("clubs")
+    .update({ trial_sessions: parsed.value })
+    .eq("id", clubId);
+  if (error)
+    return { error: trialSessionsErrorMessage(error.code), value: raw };
 
   refreshClubs();
   return {};

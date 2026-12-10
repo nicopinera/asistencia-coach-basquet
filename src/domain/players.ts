@@ -11,6 +11,8 @@ export type PlayerFields = {
   joinedOn: string;
   guardianName: string;
   guardianPhone: string;
+  /** US-305: casilla "Viene a probar" (sólo en el alta; la edición la ignora). */
+  startedOnTrial: boolean;
 };
 
 /** Los mismos campos, validados y normalizados para guardar. */
@@ -22,6 +24,7 @@ export type PlayerInput = {
   // US-207: opcionales; null = sin dato.
   guardianName: string | null;
   guardianPhone: string | null;
+  startedOnTrial: boolean;
 };
 
 // Mismos límites que los check de la migración 0007.
@@ -182,6 +185,7 @@ export function parsePlayerInput(
       joinedOn: fields.joinedOn,
       guardianName: guardianName || null,
       guardianPhone: phone.phone,
+      startedOnTrial: fields.startedOnTrial,
     },
   };
 }

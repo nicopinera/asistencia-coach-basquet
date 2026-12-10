@@ -211,6 +211,49 @@ describe("buildMonthGrid", () => {
     ]);
   });
 
+  test("US-305 AC3: las presencias de prueba se marcan (P) y siguen contando como presentes", () => {
+    const result = grid({
+      memberships: [
+        membership("p-1", "Álvarez", "2026-03-01"),
+        membership("p-2", "Benítez", "2026-01-10"),
+      ],
+      attendances: [
+        { session_id: "s-02", player_id: "p-1" },
+        { session_id: "s-16", player_id: "p-1" },
+        { session_id: "s-23", player_id: "p-1" },
+        { session_id: "s-02", player_id: "p-2" },
+      ],
+      // p-1 vino a probar con N = 2: sus primeras dos presencias (2 y 16) son de prueba.
+      trialSessionIds: { "p-1": ["s-02", "s-16"] },
+    });
+
+    const [alvarez, benitez] = result.rows;
+    expect(alvarez.cells.map(({ status, trial }) => [status, trial])).toEqual([
+      ["present", true],
+      ["absent", false],
+      ["present", true],
+      ["present", false],
+    ]);
+    expect(alvarez.presentCount).toBe(3);
+    expect(benitez.cells.every((cell) => !cell.trial)).toBe(true);
+  });
+
+  test("US-305: una sesión de prueba fuera de la categoría (otra categoría) no marca nada acá", () => {
+    const result = grid({
+      memberships: [membership("p-1", "Álvarez", "2026-03-01")],
+      attendances: [{ session_id: "s-09", player_id: "p-1" }],
+      // La primera presencia de prueba fue en otra categoría, el mismo 9/3.
+      trialSessionIds: { "p-1": ["s-otra-categoria"] },
+    });
+
+    expect(result.rows[0].cells.map((cell) => cell.trial)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   test("mes sin clases: los jugadores aparecen sin celdas y con 0 presentes", () => {
     const result = grid({
       sessions: [],

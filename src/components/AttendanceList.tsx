@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { AttendanceToggle } from "@/components/AttendanceToggle";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
+import { TrialBadge, trialLabel } from "@/components/TrialBadge";
 import type { AttendanceRow } from "@/data/attendances";
 import type { AttendanceFormState } from "@/data/attendances-actions";
 
@@ -58,6 +59,10 @@ export function AttendanceList({
           checked={isPresent(row)}
           onChange={(checked) =>
             setTouched((prev) => ({ ...prev, [row.player.id]: checked }))
+          }
+          // US-305: "En prueba · k de N" (k = presencias guardadas en el club).
+          badge={
+            trialLabel(row.trial) ? <TrialBadge trial={row.trial} /> : undefined
           }
         />
       ))}

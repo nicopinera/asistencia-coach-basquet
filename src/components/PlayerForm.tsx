@@ -22,6 +22,8 @@ type PlayerFormProps = {
   defaults: PlayerFields;
   submitLabel: string;
   pendingLabel: string;
+  /** US-305: muestra "Viene a probar" (sólo en el alta). Arranca como defaults.startedOnTrial. */
+  showTrial?: boolean;
 };
 
 // Alta y edición de jugadores (AC1, AC2). Se reutiliza en US-302.
@@ -31,6 +33,7 @@ export function PlayerForm({
   defaults,
   submitLabel,
   pendingLabel,
+  showTrial = false,
 }: PlayerFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
   // Si la action devolvió lo que se había escrito (error o "¿Es este jugador?"), se vuelve a
@@ -98,6 +101,26 @@ export function PlayerForm({
         maxLength={MAX_GUARDIAN_PHONE_LENGTH}
         autoComplete="off"
       />
+      {/* US-305 (D-30): marcada por defecto al agregar desde una clase, desmarcada en el plantel.
+          Un checkbox dentro de su label: se toca en toda la fila (min-h-11). */}
+      {showTrial && (
+        <div className="flex flex-col gap-1.5">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+            <input
+              type="checkbox"
+              name="started_on_trial"
+              defaultChecked={values.startedOnTrial}
+              aria-describedby="player-started-on-trial-hint"
+              className="size-6 accent-accent-strong"
+            />
+            Viene a probar
+          </label>
+          <p id="player-started-on-trial-hint" className="text-sm text-muted">
+            Queda “En prueba” hasta venir a las clases de prueba que definís en
+            el club. Si deja antes, no cuenta como abandono.
+          </p>
+        </div>
+      )}
       <FormError message={state.error} />
 
       {/* Primero en el form: es el que dispara Enter. */}

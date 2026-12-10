@@ -75,9 +75,12 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
               guardianName: "",
               guardianPhone: "",
               joinedOn: session.held_on,
+              // D-30: el chico que llega a una clase suele venir a probar.
+              startedOnTrial: true,
             }}
             submitLabel="Agregar jugador"
             pendingLabel="Agregando…"
+            showTrial
           />
         </div>
       </details>

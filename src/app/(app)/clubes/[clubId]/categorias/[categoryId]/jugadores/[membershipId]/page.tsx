@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { DateForm } from "@/components/DateForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { PlayerForm } from "@/components/PlayerForm";
+import { TrialBadge } from "@/components/TrialBadge";
 import type { Category } from "@/data/categories";
 import { getCategory } from "@/data/categories";
 import { getMembership, listPlayers, type Membership } from "@/data/players";
@@ -13,7 +14,9 @@ import {
   rejoinPlayer,
   updatePlayer,
 } from "@/data/players-actions";
+import { getTrialStatuses } from "@/data/trial";
 import { addDays, formatDate, phoneHref } from "@/domain/players";
+import type { TrialStatus } from "@/domain/trial";
 import { defaultDateInSeason, todayInArgentina } from "@/domain/season";
 
 type Props =
@@ -26,9 +29,11 @@ const latest = (a: string, b: string) => (a > b ? a : b);
 async function MembershipStatus({
   membership,
   category,
+  trial,
 }: {
   membership: Membership;
   category: Category;
+  trial: TrialStatus | undefined;
 }) {
   const seasonStart = `${category.season_year}-01-01`;
   const seasonEnd = `${category.season_year}-12-31`;
@@ -45,6 +50,15 @@ async function MembershipStatus({
           Si dejó de venir. Deja de aparecer en el plantel y en las clases, pero
           su historial se conserva.
         </p>
+        {/* US-305 (RN-11, D-29): la baja sigue siendo manual (RN-10), pero no es abandono. */}
+        {trial?.status === "trial" && (
+          <p
+            role="note"
+            className="rounded-lg border border-line-strong bg-background p-3 font-semibold"
+          >
+            Está en prueba: no cuenta como abandono
+          </p>
+        )}
         <DateForm
           action={markLeft.bind(null, membership.id)}
           id="left-on"
@@ -114,6 +128,7 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
 
   const { player } = membership;
   const fullName = `${player.first_name} ${player.last_name}`;
+  const trial = (await getTrialStatuses([player.id]))[player.id];
 
   return (
     <section className="flex flex-col gap-4">
@@ -121,6 +136,7 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
         ← Volver al plantel
       </Link>
       <h2 className="text-2xl">Editar a {fullName}</h2>
+      <TrialBadge trial={trial} />
       {/* AC3: tocar el teléfono abre el marcador del celular. */}
       {player.guardian_phone && (
         <p>
@@ -143,12 +159,18 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
           joinedOn: membership.joined_on,
           guardianName: player.guardian_name ?? "",
           guardianPhone: player.guardian_phone ?? "",
+          // La marca "Viene a probar" es del alta: la edición no la muestra ni la cambia.
+          startedOnTrial: false,
         }}
         submitLabel="Guardar cambios"
         pendingLabel="Guardando…"
       />
 
-      <MembershipStatus membership={membership} category={category} />
+      <MembershipStatus
+        membership={membership}
+        category={category}
+        trial={trial}
+      />
 
       {/* AC4 de US-203: confirmación simple (sin escribir el nombre). US-304: con asistencias la
           base lo rechaza (RN-05) y la acción muestra "Tiene asistencias: dalo de baja". */}

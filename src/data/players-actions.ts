@@ -42,6 +42,8 @@ function readPlayerFields(formData: FormData): PlayerFields {
     joinedOn: text("joined_on"),
     guardianName: text("guardian_name"),
     guardianPhone: text("guardian_phone"),
+    // Un checkbox sólo viaja si está tildado (con value "on").
+    startedOnTrial: formData.get("started_on_trial") === "on",
   };
 }
 
@@ -107,6 +109,8 @@ export async function createPlayer(
     p_joined_on: input.joinedOn,
     p_guardian_name: input.guardianName,
     p_guardian_phone: input.guardianPhone,
+    // US-305 (D-30): "Viene a probar". El estado de prueba se calcula después (src/data/trial.ts).
+    p_started_on_trial: input.startedOnTrial,
   });
   if (error) return { error: playerErrorMessage(error.code), values };
 

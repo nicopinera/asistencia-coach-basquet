@@ -14,6 +14,14 @@ export function clubErrorMessage(code: string | undefined): string {
   return UNEXPECTED;
 }
 
+// US-305: "Clases de prueba" del club. Mismo texto que parseTrialSessions (src/domain/trial.ts).
+export function trialSessionsErrorMessage(code: string | undefined): string {
+  // check_violation: clubs_trial_sessions_check (0 a 20)
+  if (code === "23514")
+    return "Las clases de prueba tienen que ser un número entre 0 y 20.";
+  return UNEXPECTED;
+}
+
 export function playerErrorMessage(code: string | undefined): string {
   switch (code) {
     case "23P01": // exclusion_violation: category_players_no_overlap

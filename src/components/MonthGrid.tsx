@@ -5,7 +5,8 @@ import { formatDate } from "@/domain/players";
 const badge =
   "rounded-full border px-2 py-0.5 text-xs font-semibold leading-none";
 
-// ✓ / – con el texto para el lector de pantalla; "no aplica" queda vacía (US-303).
+// ✓ / – con el texto para el lector de pantalla; "no aplica" queda vacía (US-303). Una
+// presencia de prueba se ve "P" (US-305 AC3) y sigue siendo presente.
 function Mark({ cell }: { cell: GridCell }) {
   if (cell.status === "na") return null;
   const present = cell.status === "present";
@@ -13,11 +14,21 @@ function Mark({ cell }: { cell: GridCell }) {
     <>
       <span
         aria-hidden="true"
-        className={present ? "text-accent" : "text-muted"}
+        className={
+          present
+            ? `text-accent ${cell.trial ? "font-semibold" : ""}`
+            : "text-muted"
+        }
       >
-        {present ? "✓" : "–"}
+        {present ? (cell.trial ? "P" : "✓") : "–"}
       </span>
-      <span className="sr-only">{present ? "presente" : "ausente"}</span>
+      <span className="sr-only">
+        {present
+          ? cell.trial
+            ? "presente (clase de prueba)"
+            : "presente"
+          : "ausente"}
+      </span>
     </>
   );
 }

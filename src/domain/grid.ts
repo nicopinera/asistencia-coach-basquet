@@ -20,9 +20,13 @@ export type GridAttendance = { session_id: string; player_id: string };
 /** 'na' = la clase cae fuera de todas sus pertenencias en la categoría: celda vacía. */
 export type GridCellStatus = "present" | "absent" | "na";
 
-// Objeto (y no sólo el estado) para poder sumarle datos sin cambiar la forma: US-305 agrega
-// si una presencia es de prueba ("P").
-export type GridCell = { sessionId: string; status: GridCellStatus };
+// Objeto (y no sólo el estado) para poder sumarle datos sin cambiar la forma.
+export type GridCell = {
+  sessionId: string;
+  status: GridCellStatus;
+  /** US-305 AC3: presencia de prueba ("P" en vez de ✓). Sigue contando como presente. */
+  trial: boolean;
+};
 
 export type GridRow = {
   player: GridPlayer;
@@ -52,6 +56,12 @@ export type MonthGridInput = {
   attendances: GridAttendance[];
   /** player_id → fecha de alta de su primera pertenencia en el club. */
   firstClubJoinedOn: Record<string, string>;
+  /**
+   * US-305: player_id → ids de sus clases de prueba (sus primeras N presencias en el club,
+   * src/data/trial.ts). Son ids y no fechas: si fue a dos categorías el mismo día, cada clase
+   * cuenta aparte. Las de otras categorías no están en esta grilla y se ignoran.
+   */
+  trialSessionIds?: Record<string, string[]>;
 };
 
 // "AAAA-MM-DD" dentro de [from, to): con este formato el orden alfabético es el cronológico.
@@ -64,6 +74,7 @@ export function buildMonthGrid({
   memberships,
   attendances,
   firstClubJoinedOn,
+  trialSessionIds = {},
 }: MonthGridInput): MonthGrid {
   const range = monthRange(month);
   const sortedSessions = [...sessions].sort(
@@ -93,6 +104,7 @@ export function buildMonthGrid({
   }
 
   const rows = [...byPlayer.values()].map(({ player, memberships }) => {
+    const trialIds = new Set(trialSessionIds[player.id] ?? []);
     const cells: GridCell[] = sortedSessions.map((session) => {
       const status: GridCellStatus = !memberships.some((membership) =>
         isActiveOn(membership, session.held_on),
@@ -101,7 +113,11 @@ export function buildMonthGrid({
         : present.has(`${session.id}|${player.id}`)
           ? "present"
           : "absent";
-      return { sessionId: session.id, status };
+      return {
+        sessionId: session.id,
+        status,
+        trial: status === "present" && trialIds.has(session.id),
+      };
     });
     // Sin dato del club, la primera alta conocida es la de esta categoría.
     const firstJoinedOn =

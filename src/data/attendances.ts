@@ -6,11 +6,18 @@ import {
 } from "@/domain/grid";
 import { monthRange } from "@/domain/months";
 import { isActiveOn } from "@/domain/players";
+import type { TrialStatus } from "@/domain/trial";
 import { createClient } from "@/lib/supabase/server";
 import { listPlayers, type Player } from "./players";
 import { listSessions, type Session } from "./sessions";
+import { getTrialStatuses } from "./trial";
 
-export type AttendanceRow = { player: Player; present: boolean };
+export type AttendanceRow = {
+  player: Player;
+  present: boolean;
+  /** US-305: para la marca "En prueba · k de N". Sin dato = sin prueba. */
+  trial?: TrialStatus;
+};
 
 // Lectura: sin "use server" a propósito. RLS oculta lo ajeno.
 /**
@@ -34,15 +41,22 @@ export async function getSessionAttendance(
 
   const present = new Set(attendances.data.map((row) => row.player_id));
   // listPlayers ya viene ordenado por apellido.
-  return memberships
-    .filter((membership) => isActiveOn(membership, session.held_on))
-    .map(({ player }) => ({ player, present: present.has(player.id) }));
+  const active = memberships.filter((membership) =>
+    isActiveOn(membership, session.held_on),
+  );
+  // US-305: el estado de prueba se calcula con las presencias en todo el club.
+  const trials = await getTrialStatuses(active.map(({ player }) => player.id));
+  return active.map(({ player }) => ({
+    player,
+    present: present.has(player.id),
+    trial: trials[player.id],
+  }));
 }
 
 /**
- * US-303: grilla del mes de la categoría. Cuatro consultas en dos tandas (sin una por jugador):
- * clases y pertenencias activas en el mes; después, las asistencias de esas clases y la primera
- * alta en el club de esos jugadores (para "Nuevo", RN-09).
+ * US-303: grilla del mes de la categoría. Consultas en tandas (sin una por jugador): clases y
+ * pertenencias activas en el mes; después, las asistencias de esas clases, la primera alta en el
+ * club de esos jugadores (para "Nuevo", RN-09) y su estado de prueba (las "P", US-305).
  */
 export async function getMonthGrid(
   categoryId: string,
@@ -69,7 +83,7 @@ export async function getMonthGrid(
   const sessionIds = sessions.map((session) => session.id);
   const playerIds = [...new Set(memberships.map((m) => m.player.id))];
 
-  const [attendances, firstJoins] = await Promise.all([
+  const [attendances, firstJoins, trials] = await Promise.all([
     sessionIds.length === 0 || playerIds.length === 0
       ? { data: [] as GridAttendance[], error: null }
       : supabase
@@ -83,6 +97,7 @@ export async function getMonthGrid(
           .from("category_players")
           .select("player_id, joined_on")
           .in("player_id", playerIds),
+    getTrialStatuses(playerIds),
   ]);
   if (attendances.error) throw attendances.error;
   if (firstJoins.error) throw firstJoins.error;
@@ -101,5 +116,11 @@ export async function getMonthGrid(
     memberships,
     attendances: attendances.data,
     firstClubJoinedOn,
+    trialSessionIds: Object.fromEntries(
+      Object.entries(trials).map(([playerId, trial]) => [
+        playerId,
+        trial.trialSessionIds,
+      ]),
+    ),
   });
 }

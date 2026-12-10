@@ -36,6 +36,10 @@ const STEPS = [
     text: "Al entrar a la categoría ves la grilla del mes: un renglón por jugador y una columna por clase, con ✓ si vino y – si faltó, y cuántas veces vino en el mes. “Nuevo” marca a quien entró al club ese mes y “Baja” a quien dejó. Cambiá de mes con las flechas y tocá el día de una clase para corregir su asistencia.",
   },
   {
+    title: "Si vienen chicos a probar",
+    text: "En la página del club, en “Clases de prueba”, poné a cuántas clases tiene que venir un chico para dejar de estar a prueba (0 = el club no usa prueba) y tocá Guardar clases de prueba. Al agregar un jugador, marcá “Viene a probar” (desde una clase ya viene marcada). Cuentan las clases a las que vino, en cualquier categoría del club; las faltas no suman. Mientras tanto ves “En prueba · 2 de 3” en el plantel y en la asistencia, y sus clases de prueba con una P en la grilla. Al llegar al número queda confirmado. Si deja durante la prueba, dalo de baja igual: no cuenta como abandono.",
+  },
+  {
     title: "Si un jugador deja",
     text: "Tocá su nombre en el plantel y usá Dar de baja con la fecha. Cuenta como abandono en las estadísticas. Si vuelve, usá Volver a cargar.",
   },

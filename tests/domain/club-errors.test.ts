@@ -7,7 +7,20 @@ import {
   leaveErrorMessage,
   playerErrorMessage,
   sessionErrorMessage,
+  trialSessionsErrorMessage,
 } from "@/domain/club-errors";
+
+describe("trialSessionsErrorMessage (US-305)", () => {
+  test("check_violation (23514): fuera de 0..20", () => {
+    expect(trialSessionsErrorMessage("23514")).toBe(
+      "Las clases de prueba tienen que ser un número entre 0 y 20.",
+    );
+  });
+
+  test("cualquier otro código da un mensaje genérico", () => {
+    expect(trialSessionsErrorMessage(undefined)).toMatch(/error inesperado/);
+  });
+});
 
 describe("assignErrorMessage", () => {
   test("23P01: alguno ya estaba; 23514: fecha inválida; otro: genérico", () => {

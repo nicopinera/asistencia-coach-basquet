@@ -65,6 +65,36 @@ describe("AttendanceList", () => {
     expect(screen.getByText("1 de 3 presentes")).toBeTruthy();
   });
 
+  test('US-305: marca "En prueba · k de N" a quien está en prueba y no a los confirmados', () => {
+    render(
+      <AttendanceList
+        rows={[
+          {
+            ...row("p-1", "Álvarez", true),
+            trial: { status: "trial", attended: 1, of: 3, trialDates: [] },
+          },
+          {
+            ...row("p-2", "Benítez", false),
+            trial: { status: "confirmed", trialDates: [] },
+          },
+        ]}
+        action={action}
+      />,
+    );
+
+    expect(screen.getAllByText("En prueba · 1 de 3")).toHaveLength(1);
+    // El nombre accesible del checkbox no cambia; la marca lo describe.
+    const alvarez = checkbox("Álvarez, Nombre");
+    expect(alvarez.getAttribute("aria-describedby")).toBeTruthy();
+    expect(
+      document.getElementById(alvarez.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("En prueba · 1 de 3");
+    expect(checkbox("Benítez, Nombre").getAttribute("aria-describedby")).toBe(
+      null,
+    );
+  });
+
   test("AC2: al guardar manda los tildados y los checkboxes siguen tildados", async () => {
     const user = userEvent.setup();
     const save = vi.fn(async (_prev: unknown, formData: FormData) => {

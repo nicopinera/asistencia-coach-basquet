@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getClub, listClubs } from "@/data/clubs";
-import { createClub, deleteClub, renameClub } from "@/data/clubs-actions";
-import { clubErrorMessage } from "@/domain/club-errors";
+import {
+  createClub,
+  deleteClub,
+  renameClub,
+  updateTrialSessions,
+} from "@/data/clubs-actions";
+import {
+  clubErrorMessage,
+  trialSessionsErrorMessage,
+} from "@/domain/club-errors";
 
 // Doble de la consulta de supabase-js: cada método encadenable se registra y devuelve la
 // misma consulta; al hacer await resuelve con `mocks.result`.
@@ -75,12 +83,12 @@ describe("listClubs", () => {
 
 describe("getClub", () => {
   test("devuelve el club pedido", async () => {
-    const club = { id: "club-1", name: "Atenas" };
+    const club = { id: "club-1", name: "Atenas", trial_sessions: 3 };
     mocks.state.result = { data: club, error: null };
 
     expect(await getClub("club-1")).toEqual(club);
     expect(mocks.calls).toEqual([
-      ["select", ["id, name"]],
+      ["select", ["id, name, trial_sessions"]],
       ["eq", ["id", "club-1"]],
       ["maybeSingle", []],
     ]);
@@ -156,6 +164,76 @@ describe("renameClub", () => {
     const state = await renameClub("club-1", {}, form({ name: "Atenas" }));
 
     expect(state).toEqual({ error: clubErrorMessage("23505") });
+  });
+});
+
+describe("updateTrialSessions (US-305)", () => {
+  test("AC1 + AC6: guarda N en el club indicado y refresca todo el club", async () => {
+    const state = await updateTrialSessions(
+      "club-1",
+      {},
+      form({ trial_sessions: " 3 " }),
+    );
+
+    expect(state).toEqual({});
+    expect(mocks.from).toHaveBeenCalledWith("clubs");
+    expect(mocks.calls).toEqual([
+      ["update", [{ trial_sessions: 3 }]],
+      ["eq", ["id", "club-1"]],
+    ]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/clubes", "layout");
+  });
+
+  test("AC1: 0 es válido (el club no usa prueba)", async () => {
+    const state = await updateTrialSessions(
+      "club-1",
+      {},
+      form({ trial_sessions: "0" }),
+    );
+
+    expect(state).toEqual({});
+    expect(mocks.calls).toContainEqual(["update", [{ trial_sessions: 0 }]]);
+  });
+
+  test.each(["21", "-1", "", "dos"])(
+    "%j se rechaza con el valor escrito y sin tocar la base",
+    async (raw) => {
+      const state = await updateTrialSessions(
+        "club-1",
+        {},
+        form({ trial_sessions: raw }),
+      );
+
+      expect(state).toEqual({
+        error: "Las clases de prueba tienen que ser un número entre 0 y 20.",
+        value: raw,
+      });
+      expect(mocks.from).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  test("si el campo falta, se rechaza", async () => {
+    const state = await updateTrialSessions("club-1", {}, form({}));
+
+    expect(state.error).toMatch(/entre 0 y 20/);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  test("si la base rechaza (check 23514), traduce el error y no refresca", async () => {
+    mocks.state.result = { data: null, error: { code: "23514" } };
+
+    const state = await updateTrialSessions(
+      "club-1",
+      {},
+      form({ trial_sessions: "5" }),
+    );
+
+    expect(state).toEqual({
+      error: trialSessionsErrorMessage("23514"),
+      value: "5",
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });
 

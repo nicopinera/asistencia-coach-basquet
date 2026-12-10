@@ -85,6 +85,7 @@ const values = {
   joinedOn: "2026-03-02",
   guardianName: "Mamá – Laura",
   guardianPhone: "11 5555-1234",
+  startedOnTrial: false,
 };
 
 function form(data: Record<string, string>): FormData {
@@ -122,11 +123,41 @@ describe("createPlayer", () => {
             p_joined_on: "2026-03-02",
             p_guardian_name: "Mamá – Laura",
             p_guardian_phone: "11 5555-1234",
+            p_started_on_trial: false,
           },
         ],
       ],
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/clubes", "layout");
+  });
+
+  test('US-305 (D-30): con "Viene a probar" tildado, create_player recibe la marca', async () => {
+    const state = await createPlayer(
+      "cat-1",
+      {},
+      form({ ...fields, started_on_trial: "on" }),
+    );
+
+    expect(state).toEqual({});
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      "create_player",
+      expect.objectContaining({ p_started_on_trial: true }),
+    );
+  });
+
+  test("US-305: si hay que confirmar o hay error, la casilla vuelve como estaba", async () => {
+    const state = await createPlayer(
+      "cat-1",
+      {},
+      form({ ...fields, started_on_trial: "on", joined_on: "2025-03-02" }),
+    );
+
+    expect(state.values).toEqual({
+      ...values,
+      joinedOn: "2025-03-02",
+      startedOnTrial: true,
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   test("si la validación falla, devuelve el error y lo escrito, sin tocar la base", async () => {
