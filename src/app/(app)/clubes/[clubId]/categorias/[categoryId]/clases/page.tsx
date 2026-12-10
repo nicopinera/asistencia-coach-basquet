@@ -4,6 +4,12 @@ import { DateForm } from "@/components/DateForm";
 import { EmptyState } from "@/components/EmptyState";
 import { LinkList } from "@/components/LinkList";
 import { MonthPicker } from "@/components/MonthPicker";
+import {
+  CardListSkeleton,
+  FieldSkeleton,
+  LoadingRegion,
+  SkeletonBlock,
+} from "@/components/Skeleton";
 import { getCategory } from "@/data/categories";
 import { listSessions } from "@/data/sessions";
 import { createSession } from "@/data/sessions-actions";
@@ -19,6 +25,8 @@ async function Sessions({ params, searchParams }: Props) {
   const { mes } = await searchParams;
 
   // El layout ya da 404 en estos casos, pero la página se renderiza en paralelo con él.
+  // getCategory usa cache(): comparte la consulta con el layout. listSessions necesita la
+  // temporada para elegir el mes por defecto, así que va después.
   const category = await getCategory(categoryId);
   if (!category || category.club_id !== clubId) notFound();
 
@@ -79,9 +87,31 @@ async function Sessions({ params, searchParams }: Props) {
   );
 }
 
+// Forma de la página (selector de mes, lista y alta) mientras llegan los datos.
+function SessionsSkeleton() {
+  return (
+    <LoadingRegion className="flex flex-col gap-6">
+      <section className="flex flex-col gap-4">
+        <h2 className="text-2xl">Clases</h2>
+        <div className="flex items-center gap-3">
+          <SkeletonBlock className="size-11 rounded-lg" />
+          <SkeletonBlock className="h-8 w-40" />
+          <SkeletonBlock className="size-11 rounded-lg" />
+        </div>
+        <CardListSkeleton count={4} />
+      </section>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-2xl">Agregar clase</h2>
+        <FieldSkeleton />
+      </section>
+    </LoadingRegion>
+  );
+}
+
+// El fallback es parte del shell prefetcheado: al tocar la pestaña se ve al instante.
 export default function CategorySessionsPage({ params, searchParams }: Props) {
   return (
-    <Suspense>
+    <Suspense fallback={<SessionsSkeleton />}>
       <Sessions params={params} searchParams={searchParams} />
     </Suspense>
   );

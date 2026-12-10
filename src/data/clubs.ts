@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export type Club = { id: string; name: string };
@@ -19,7 +20,10 @@ export async function listClubs(): Promise<Club[]> {
 }
 
 // null si no existe, es de otro entrenador (RLS lo oculta) o el id no es un uuid válido.
-export async function getClub(clubId: string): Promise<ClubDetail | null> {
+// cache(): una sola consulta por request aunque la pidan varios componentes.
+export const getClub = cache(async function getClub(
+  clubId: string,
+): Promise<ClubDetail | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("clubs")
@@ -30,4 +34,4 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
   if (error?.code === "22P02") return null;
   if (error) throw error;
   return data;
-}
+});

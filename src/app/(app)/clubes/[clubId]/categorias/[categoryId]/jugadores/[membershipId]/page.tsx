@@ -4,6 +4,11 @@ import { Suspense } from "react";
 import { DateForm } from "@/components/DateForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { PlayerForm } from "@/components/PlayerForm";
+import {
+  FieldSkeleton,
+  LoadingRegion,
+  SkeletonBlock,
+} from "@/components/Skeleton";
 import { TrialBadge } from "@/components/TrialBadge";
 import type { Category } from "@/data/categories";
 import { getCategory } from "@/data/categories";
@@ -121,9 +126,13 @@ async function MembershipStatus({
 async function EditPlayer({ params }: Pick<Props, "params">) {
   const { clubId, categoryId, membershipId } = await params;
   // 404 también si la URL junta una pertenencia con una categoría o un club que no son los suyos.
-  const membership = await getMembership(membershipId);
+  // Los dos ids salen de la URL: pertenencia y categoría a la vez (getCategory comparte la
+  // consulta con el layout por cache()).
+  const [membership, category] = await Promise.all([
+    getMembership(membershipId),
+    getCategory(categoryId),
+  ]);
   if (!membership || membership.category_id !== categoryId) notFound();
-  const category = await getCategory(categoryId);
   if (!category || category.club_id !== clubId) notFound();
 
   const { player } = membership;
@@ -184,9 +193,23 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
   );
 }
 
+// Forma de la edición (volver, título y formulario) mientras llegan los datos.
+function EditPlayerSkeleton() {
+  return (
+    <LoadingRegion className="flex flex-col gap-4">
+      <SkeletonBlock className="h-5 w-40" />
+      <SkeletonBlock className="h-8 w-64 max-w-full" />
+      <SkeletonBlock className="h-4 w-full" />
+      <FieldSkeleton />
+      <FieldSkeleton />
+      <FieldSkeleton />
+    </LoadingRegion>
+  );
+}
+
 export default function EditPlayerPage({ params }: Props) {
   return (
-    <Suspense>
+    <Suspense fallback={<EditPlayerSkeleton />}>
       <EditPlayer params={params} />
     </Suspense>
   );

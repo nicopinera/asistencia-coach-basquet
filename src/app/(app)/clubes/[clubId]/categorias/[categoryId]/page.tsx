@@ -5,6 +5,7 @@ import { buttonClasses } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { MonthGrid } from "@/components/MonthGrid";
 import { MonthPicker } from "@/components/MonthPicker";
+import { LoadingRegion, SkeletonBlock } from "@/components/Skeleton";
 import { getMonthGrid } from "@/data/attendances";
 import { getCategory } from "@/data/categories";
 import { parseMonth } from "@/domain/months";
@@ -18,6 +19,7 @@ async function Grid({ params, searchParams }: Props) {
   const { mes } = await searchParams;
 
   // El layout ya da 404 en estos casos, pero la página se renderiza en paralelo con él.
+  // getCategory usa cache(): comparte la consulta con el layout (una sola por request).
   const category = await getCategory(categoryId);
   if (!category || category.club_id !== clubId) notFound();
 
@@ -69,9 +71,30 @@ async function Grid({ params, searchParams }: Props) {
   );
 }
 
+// Forma de la grilla (título, selector de mes y filas) mientras llegan los datos.
+function GridSkeleton() {
+  return (
+    <LoadingRegion className="flex flex-col gap-4">
+      <h2 className="text-2xl">Asistencia del mes</h2>
+      <div className="flex items-center gap-3">
+        <SkeletonBlock className="size-11 rounded-lg" />
+        <SkeletonBlock className="h-8 w-40" />
+        <SkeletonBlock className="size-11 rounded-lg" />
+      </div>
+      <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+        <SkeletonBlock className="h-8 w-full" />
+        {Array.from({ length: 6 }, (_, i) => (
+          <SkeletonBlock key={i} className="h-10 w-full" />
+        ))}
+      </div>
+    </LoadingRegion>
+  );
+}
+
+// El fallback es parte del shell prefetcheado: al tocar la pestaña se ve al instante.
 export default function CategoryGridPage({ params, searchParams }: Props) {
   return (
-    <Suspense>
+    <Suspense fallback={<GridSkeleton />}>
       <Grid params={params} searchParams={searchParams} />
     </Suspense>
   );

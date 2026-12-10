@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { monthRange } from "@/domain/months";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,7 +31,10 @@ export async function listSessions(
 }
 
 // null si no existe, es ajena (RLS la oculta) o el id no es un uuid válido.
-export async function getSession(sessionId: string): Promise<Session | null> {
+// cache(): una sola consulta por request aunque la pidan varios componentes.
+export const getSession = cache(async function getSession(
+  sessionId: string,
+): Promise<Session | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sessions")
@@ -41,4 +45,4 @@ export async function getSession(sessionId: string): Promise<Session | null> {
   if (error?.code === "22P02") return null;
   if (error) throw error;
   return data;
-}
+});

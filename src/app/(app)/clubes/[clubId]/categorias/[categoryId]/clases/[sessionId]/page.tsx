@@ -7,6 +7,11 @@ import { DeleteButton } from "@/components/DeleteButton";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerForm } from "@/components/PlayerForm";
 import { SessionPlanForm } from "@/components/SessionPlanForm";
+import {
+  CardListSkeleton,
+  LoadingRegion,
+  SkeletonBlock,
+} from "@/components/Skeleton";
 import { getSessionAttendance } from "@/data/attendances";
 import { saveSessionAttendance } from "@/data/attendances-actions";
 import { getCategory } from "@/data/categories";
@@ -26,9 +31,13 @@ type Props =
 async function SessionAttendance({ params }: Pick<Props, "params">) {
   const { clubId, categoryId, sessionId } = await params;
   // 404 también si la URL junta una clase con una categoría o un club que no son los suyos.
-  const session = await getSession(sessionId);
+  // Los dos ids salen de la URL: clase y categoría a la vez (getCategory comparte la consulta
+  // con el layout por cache()).
+  const [session, category] = await Promise.all([
+    getSession(sessionId),
+    getCategory(categoryId),
+  ]);
   if (!session || session.category_id !== categoryId) notFound();
-  const category = await getCategory(categoryId);
   if (!category || category.club_id !== clubId) notFound();
 
   const rows = await getSessionAttendance(session);
@@ -115,9 +124,21 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
   );
 }
 
+// Forma de la toma de asistencia (volver, título, plan y lista) mientras llegan los datos.
+function SessionAttendanceSkeleton() {
+  return (
+    <LoadingRegion className="flex flex-col gap-4">
+      <SkeletonBlock className="h-5 w-40" />
+      <SkeletonBlock className="h-8 w-56 max-w-full" />
+      <SkeletonBlock className="h-24 w-full rounded-lg" />
+      <CardListSkeleton count={6} />
+    </LoadingRegion>
+  );
+}
+
 export default function SessionAttendancePage({ params }: Props) {
   return (
-    <Suspense>
+    <Suspense fallback={<SessionAttendanceSkeleton />}>
       <SessionAttendance params={params} />
     </Suspense>
   );
