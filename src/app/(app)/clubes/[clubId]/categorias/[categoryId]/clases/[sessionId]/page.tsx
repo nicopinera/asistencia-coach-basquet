@@ -6,12 +6,17 @@ import { DateForm } from "@/components/DateForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerForm } from "@/components/PlayerForm";
+import { SessionPlanForm } from "@/components/SessionPlanForm";
 import { getSessionAttendance } from "@/data/attendances";
 import { saveSessionAttendance } from "@/data/attendances-actions";
 import { getCategory } from "@/data/categories";
 import { createPlayer } from "@/data/players-actions";
 import { getSession } from "@/data/sessions";
-import { deleteSession, updateSessionDate } from "@/data/sessions-actions";
+import {
+  deleteSession,
+  updateSessionDate,
+  updateSessionPlan,
+} from "@/data/sessions-actions";
 import { formatDate } from "@/domain/players";
 
 type Props =
@@ -35,6 +40,11 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
       <section className="flex flex-col gap-4">
         <Link href={sessionsHref}>← Volver a las clases</Link>
         <h2 className="text-2xl">Clase del {date}</h2>
+        {/* US-306: arriba de la asistencia, para leerlo en la cancha. */}
+        <SessionPlanForm
+          action={updateSessionPlan.bind(null, category.id, session.id)}
+          plan={session.plan}
+        />
         {rows.length === 0 ? (
           <EmptyState
             title="No hay jugadores en la categoría ese día"
@@ -65,9 +75,12 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
               guardianName: "",
               guardianPhone: "",
               joinedOn: session.held_on,
+              // D-30: el chico que llega a una clase suele venir a probar.
+              startedOnTrial: true,
             }}
             submitLabel="Agregar jugador"
             pendingLabel="Agregando…"
+            showTrial
           />
         </div>
       </details>

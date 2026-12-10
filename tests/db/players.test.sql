@@ -51,10 +51,10 @@ select table_privs_are('public', 'category_players', 'authenticated',
 select function_privs_are('public', 'owns_category', array['uuid'], 'authenticated',
   array['EXECUTE'], 'authenticated puede ejecutar owns_category');
 select function_privs_are('public', 'create_player',
-  array['uuid', 'text', 'text', 'smallint', 'date', 'text', 'text'], 'anon', array[]::text[],
+  array['uuid', 'text', 'text', 'smallint', 'date', 'text', 'text', 'boolean'], 'anon', array[]::text[],
   'anon no puede ejecutar create_player');
 select function_privs_are('public', 'create_player',
-  array['uuid', 'text', 'text', 'smallint', 'date', 'text', 'text'], 'authenticated', array['EXECUTE'],
+  array['uuid', 'text', 'text', 'smallint', 'date', 'text', 'text', 'boolean'], 'authenticated', array['EXECUTE'],
   'authenticated puede ejecutar create_player');
 select function_privs_are('public', 'delete_category_player', array['uuid'], 'authenticated',
   array['EXECUTE'], 'authenticated puede ejecutar delete_category_player');

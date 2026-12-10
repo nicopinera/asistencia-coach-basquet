@@ -1,9 +1,15 @@
 import { monthRange } from "@/domain/months";
 import { createClient } from "@/lib/supabase/server";
 
-export type Session = { id: string; category_id: string; held_on: string };
+export type Session = {
+  id: string;
+  category_id: string;
+  held_on: string;
+  // US-306: null = sin plan.
+  plan: string | null;
+};
 
-const COLUMNS = "id, category_id, held_on";
+const COLUMNS = "id, category_id, held_on, plan";
 
 // Lecturas: sin "use server" a propósito. RLS (owns_category) oculta las clases ajenas.
 export async function listSessions(

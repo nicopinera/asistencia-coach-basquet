@@ -3,10 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sessionErrorMessage } from "@/domain/club-errors";
+import { MAX_PLAN_LENGTH, normalizePlan } from "@/domain/session-plan";
 import { createClient } from "@/lib/supabase/server";
 import { getCategory, type Category } from "./categories";
 
 export type SessionFormState = { error?: string };
+
+// US-306: saved avisa "Plan guardado" (la action no redirige: se sigue en la clase).
+export type SessionPlanState = { error?: string; saved?: boolean };
 
 // La fecha la valida la base (formato, unique y temporada) y sessionErrorMessage la traduce.
 function readHeldOn(formData: FormData): string {
@@ -64,6 +68,43 @@ export async function updateSessionDate(
 
   revalidatePath("/clubes", "layout");
   redirect(sessionsPath(category, heldOn));
+}
+
+/**
+ * US-306 AC1, AC3: escribir, editar o borrar (texto vacío) el plan.
+ * Se usa con .bind(null, categoryId, sessionId).
+ */
+export async function updateSessionPlan(
+  categoryId: string,
+  sessionId: string,
+  _prevState: SessionPlanState,
+  formData: FormData,
+): Promise<SessionPlanState> {
+  const value = formData.get("plan");
+  const result = normalizePlan(typeof value === "string" ? value : "");
+  if (!result.ok) return { error: result.error };
+
+  const category = await getCategory(categoryId);
+  if (!category) return { error: sessionErrorMessage(undefined) };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ plan: result.plan })
+    .eq("id", sessionId)
+    .eq("category_id", categoryId)
+    .select("id");
+  // 23514: sessions_plan_check. No debería pasar (se validó arriba), pero la base manda.
+  if (error?.code === "23514")
+    return {
+      error: `El plan puede tener hasta ${MAX_PLAN_LENGTH} caracteres.`,
+    };
+  if (error) return { error: sessionErrorMessage(error.code) };
+  if (data.length === 0) return { error: sessionErrorMessage(undefined) };
+
+  // AC4: la lista de clases muestra "Con plan"; revalidar el layout la actualiza.
+  revalidatePath("/clubes", "layout");
+  return { saved: true };
 }
 
 /**

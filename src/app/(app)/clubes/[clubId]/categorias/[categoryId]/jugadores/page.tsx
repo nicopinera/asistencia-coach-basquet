@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { LinkList } from "@/components/LinkList";
 import { PlayerForm } from "@/components/PlayerForm";
+import { TrialBadge, trialLabel } from "@/components/TrialBadge";
 import { getCategory } from "@/data/categories";
 import { listPlayers, type Membership } from "@/data/players";
 import { createPlayer } from "@/data/players-actions";
+import { getTrialStatuses } from "@/data/trial";
 import { formatDate } from "@/domain/players";
 import { defaultDateInSeason, todayInArgentina } from "@/domain/season";
 
@@ -33,6 +35,10 @@ async function Players({ params, searchParams }: Props) {
   const category = await getCategory(categoryId);
   if (!category || category.club_id !== clubId) notFound();
   const memberships = await listPlayers(category.id, { includeInactive });
+  // US-305: "En prueba · k de N" (presencias en todo el club; una consulta para todos).
+  const trials = await getTrialStatuses([
+    ...new Set(memberships.map((membership) => membership.player.id)),
+  ]);
 
   const basePath = `/clubes/${clubId}/categorias/${categoryId}/jugadores`;
 
@@ -59,6 +65,9 @@ async function Players({ params, searchParams }: Props) {
               href: `${basePath}/${membership.id}`,
               label: `${membership.player.last_name}, ${membership.player.first_name}`,
               detail: membershipDetail(membership),
+              badge: trialLabel(trials[membership.player.id]) ? (
+                <TrialBadge trial={trials[membership.player.id]} />
+              ) : undefined,
             }))}
           />
         )}
@@ -75,6 +84,8 @@ async function Players({ params, searchParams }: Props) {
             birthYear: "",
             guardianName: "",
             guardianPhone: "",
+            // D-30: en el plantel, desmarcada (el que viene a probar suele llegar a una clase).
+            startedOnTrial: false,
             joinedOn: defaultDateInSeason(
               category.season_year,
               todayInArgentina(),
@@ -82,6 +93,7 @@ async function Players({ params, searchParams }: Props) {
           }}
           submitLabel="Agregar jugador"
           pendingLabel="Agregando…"
+          showTrial
         />
       </section>
     </>

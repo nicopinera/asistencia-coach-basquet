@@ -85,6 +85,7 @@ const values = {
   joinedOn: "2026-03-02",
   guardianName: "Mamá – Laura",
   guardianPhone: "11 5555-1234",
+  startedOnTrial: false,
 };
 
 function form(data: Record<string, string>): FormData {
@@ -122,11 +123,41 @@ describe("createPlayer", () => {
             p_joined_on: "2026-03-02",
             p_guardian_name: "Mamá – Laura",
             p_guardian_phone: "11 5555-1234",
+            p_started_on_trial: false,
           },
         ],
       ],
     ]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/clubes", "layout");
+  });
+
+  test('US-305 (D-30): con "Viene a probar" tildado, create_player recibe la marca', async () => {
+    const state = await createPlayer(
+      "cat-1",
+      {},
+      form({ ...fields, started_on_trial: "on" }),
+    );
+
+    expect(state).toEqual({});
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      "create_player",
+      expect.objectContaining({ p_started_on_trial: true }),
+    );
+  });
+
+  test("US-305: si hay que confirmar o hay error, la casilla vuelve como estaba", async () => {
+    const state = await createPlayer(
+      "cat-1",
+      {},
+      form({ ...fields, started_on_trial: "on", joined_on: "2025-03-02" }),
+    );
+
+    expect(state.values).toEqual({
+      ...values,
+      joinedOn: "2025-03-02",
+      startedOnTrial: true,
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   test("si la validación falla, devuelve el error y lo escrito, sin tocar la base", async () => {
@@ -268,6 +299,20 @@ describe("updatePlayer", () => {
     );
   });
 
+  test("US-304: si el alta nueva deja asistencias afuera (AT002), lo avisa sin cambiar el nombre", async () => {
+    mocks.getMembership.mockResolvedValue(membership);
+    mocks.state.results = [{ error: { code: "AT002" } }];
+
+    const state = await updatePlayer("m-1", {}, form(fields));
+
+    expect(state).toEqual({
+      error: "Hay asistencias fuera de esas fechas",
+      values,
+    });
+    expect(mocks.calls).not.toContainEqual(["from", ["players"]]);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   test("si la fecha falla en la base, no cambia el nombre", async () => {
     mocks.getMembership.mockResolvedValue(membership);
     mocks.state.results = [{ error: { code: "23514" } }];
@@ -312,6 +357,16 @@ describe("deletePlayer", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/clubes");
   });
 
+  test("US-304 AC1: con asistencias (AT001) avisa que hay que darlo de baja", async () => {
+    mocks.state.results = [{ error: { code: "AT001" } }];
+
+    const state = await deletePlayer("m-1");
+
+    expect(state).toEqual({ error: "Tiene asistencias: dalo de baja" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   test("si falla, devuelve el error y no redirige", async () => {
     mocks.state.results = [{ error: { code: "XX000" } }];
 
@@ -354,6 +409,17 @@ describe("markLeft (US-204)", () => {
 
     expect(state.error).toMatch(/anterior al alta/);
     expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  test("US-304 AC2: una baja anterior a su última asistencia (AT002) se rechaza", async () => {
+    mocks.getMembership.mockResolvedValue(active);
+    mocks.state.results = [{ error: { code: "AT002" } }];
+
+    const state = await markLeft("m-1", {}, form({ left_on: "2026-03-10" }));
+
+    expect(state).toEqual({ error: "Hay asistencias fuera de esas fechas" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   test("si la base rechaza (23514), traduce el error", async () => {

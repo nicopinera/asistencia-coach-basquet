@@ -1,0 +1,34 @@
+name: Keepalive Supabase
+
+# Supabase Free pausa el proyecto después de 7 días sin actividad (US-307, D-35).
+# Una consulta diaria a la API REST llega a PostgreSQL y cuenta como actividad.
+on:
+  schedule:
+    # Todos los días a las 09:17 UTC (06:17 en Argentina). Minuto no redondo para evitar
+    # el pico de workflows programados de GitHub a la hora en punto.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+# No necesita el repo ni el token de GitHub.
+permissions: {}
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    # Los secretos viven en el environment "production" (sólo accesible desde main).
+    environment: production
+    timeout-minutes: 2
+    steps:
+      # Un GET con la clave publicable (la misma que usa el navegador): PostgREST ejecuta la
+      # consulta en PostgreSQL y, como anon no tiene políticas RLS sobre clubs, devuelve [].
+      # Si la API no responde 2xx, curl falla y el workflow queda en rojo.
+      - name: Consultar la API REST
+        env:
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          : "${SUPABASE_PROJECT_ID:?Falta el secreto SUPABASE_PROJECT_ID en el environment production}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Falta el secreto SUPABASE_PUBLISHABLE_KEY en el environment production}"
+          curl --fail-with-body -sS --max-time 30 \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            "https://${SUPABASE_PROJECT_ID}.supabase.co/rest/v1/clubs?select=id&limit=1"

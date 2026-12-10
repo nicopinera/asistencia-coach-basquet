@@ -2,7 +2,7 @@
 -- Correr: npx supabase test db tests/db
 begin;
 
-select plan(14);
+select plan(19);
 
 -- Arrange (como postgres, sin RLS): A tiene una categoría 2026; B un club propio.
 insert into auth.users (id, email) values
@@ -80,6 +80,31 @@ select throws_ok(
   $$ update public.sessions set held_on = '2026-01-01' where held_on = '2026-03-14' $$,
   '23505', null,
   'cambiar la fecha a un día que ya tiene clase se rechaza'
+);
+
+-- US-306: plan de la clase (D-31). null = sin plan.
+select is(
+  (select plan from public.sessions where held_on = '2026-03-14'),
+  null,
+  'una clase nueva no tiene plan'
+);
+select lives_ok(
+  $$ update public.sessions set plan = repeat('x', 2000) where held_on = '2026-03-14' $$,
+  'un plan de 2000 caracteres se acepta'
+);
+select lives_ok(
+  $$ update public.sessions set plan = repeat('🏀', 2000) where held_on = '2026-03-14' $$,
+  '2000 emojis son 2000 caracteres (char_length, no bytes)'
+);
+select throws_ok(
+  $$ update public.sessions set plan = repeat('x', 2001) where held_on = '2026-03-14' $$,
+  '23514', null,
+  'un plan de 2001 caracteres se rechaza'
+);
+select throws_ok(
+  $$ update public.sessions set plan = '   ' where held_on = '2026-03-14' $$,
+  '23514', null,
+  'un plan sólo con espacios se rechaza (sin plan es null)'
 );
 
 -- RLS (using): B no ve ni modifica las clases de A.

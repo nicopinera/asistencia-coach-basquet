@@ -3,6 +3,7 @@ import {
   createSession,
   deleteSession,
   updateSessionDate,
+  updateSessionPlan,
 } from "@/data/sessions-actions";
 import { sessionErrorMessage } from "@/domain/club-errors";
 
@@ -128,6 +129,21 @@ describe("updateSessionDate", () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
+  test("US-304 AC3: si algún presente no estaba en la fecha nueva (AT002), lo avisa", async () => {
+    mocks.state.results = [{ data: null, error: { code: "AT002" } }];
+
+    const state = await updateSessionDate(
+      "cat-1",
+      "s-1",
+      {},
+      form("2026-03-01"),
+    );
+
+    expect(state).toEqual({ error: "Hay asistencias fuera de esas fechas" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   test("si no actualizó ninguna fila (ajena o de otra categoría), error genérico", async () => {
     mocks.state.results = [{ data: [], error: null }];
 
@@ -140,6 +156,94 @@ describe("updateSessionDate", () => {
 
     expect(state).toEqual({ error: sessionErrorMessage(undefined) });
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+function planForm(plan: string): FormData {
+  const formData = new FormData();
+  formData.append("plan", plan);
+  return formData;
+}
+
+// US-306
+describe("updateSessionPlan", () => {
+  test("AC1: guarda el plan de la clase de esa categoría y no redirige", async () => {
+    mocks.state.results = [{ data: [{ id: "s-1" }], error: null }];
+
+    const state = await updateSessionPlan(
+      "cat-1",
+      "s-1",
+      {},
+      planForm("1. Pases\r\n2. Tiro"),
+    );
+
+    expect(state).toEqual({ saved: true });
+    expect(mocks.calls).toEqual([
+      ["from", ["sessions"]],
+      ["update", [{ plan: "1. Pases\n2. Tiro" }]],
+      ["eq", ["id", "s-1"]],
+      ["eq", ["category_id", "cat-1"]],
+      ["select", ["id"]],
+    ]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/clubes", "layout");
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  test("AC1: un plan vacío o sólo espacios se guarda como null (borrar)", async () => {
+    mocks.state.results = [{ data: [{ id: "s-1" }], error: null }];
+
+    const state = await updateSessionPlan(
+      "cat-1",
+      "s-1",
+      {},
+      planForm("  \n "),
+    );
+
+    expect(state).toEqual({ saved: true });
+    expect(mocks.calls).toContainEqual(["update", [{ plan: null }]]);
+  });
+
+  test("AC3: más de 2000 caracteres se rechaza sin tocar la base", async () => {
+    const state = await updateSessionPlan(
+      "cat-1",
+      "s-1",
+      {},
+      planForm("x".repeat(2001)),
+    );
+
+    expect(state).toEqual({
+      error: "El plan puede tener hasta 2000 caracteres.",
+    });
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  test("AC3: si la base rechaza el largo (check), mismo mensaje", async () => {
+    mocks.state.results = [{ data: null, error: { code: "23514" } }];
+
+    const state = await updateSessionPlan("cat-1", "s-1", {}, planForm("ok"));
+
+    expect(state).toEqual({
+      error: "El plan puede tener hasta 2000 caracteres.",
+    });
+  });
+
+  test("si no actualizó ninguna fila (ajena o de otra categoría), error genérico", async () => {
+    mocks.state.results = [{ data: [], error: null }];
+
+    const state = await updateSessionPlan("cat-1", "s-1", {}, planForm("ok"));
+
+    expect(state).toEqual({ error: sessionErrorMessage(undefined) });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  test("con una categoría inexistente o ajena, error genérico sin tocar la base", async () => {
+    mocks.getCategory.mockResolvedValue(null);
+
+    const state = await updateSessionPlan("cat-1", "s-1", {}, planForm("ok"));
+
+    expect(state).toEqual({ error: sessionErrorMessage(undefined) });
+    expect(mocks.from).not.toHaveBeenCalled();
   });
 });
 

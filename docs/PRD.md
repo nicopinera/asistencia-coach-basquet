@@ -325,9 +325,9 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 | D-06 | Abandono                                 | Baja manual con fecha; fin de año no cuenta                             | Confirmada  |
 | D-07 | Período anual                            | Año calendario = temporada                                              | Confirmada  |
 | D-08 | Clases recurrentes                       | No, carga manual por fecha                                              | A controlar |
-| D-09 | Ausencias                                | Sólo se guardan presentes; sin justificados                             | A controlar |
+| D-09 | Ausencias                                | Sólo se guardan presentes; sin justificados                             | Confirmada  |
 | D-10 | Jugador en varias categorías a la vez    | Sí; en el club cuenta una vez                                           | A controlar |
-| D-11 | Dos clases el mismo día                  | No                                                                      | A controlar |
+| D-11 | Dos clases el mismo día                  | No                                                                      | Confirmada  |
 | D-12 | Idioma del código                        | Inglés en código/base, español en UI/docs                               | A controlar |
 | D-13 | Prácticas de ingeniería                  | Sección 6                                                               | A controlar |
 | D-14 | Importar/exportar Excel; exportar PDF    | Excel fuera de v1; PDF de categoría en v1                               | Confirmada  |
@@ -338,7 +338,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 | D-19 | Versionado y ramas                       | Sección 13                                                              | A controlar |
 | D-20 | "% nuevos en total"                      | Total del club, no de todos los clubes                                  | A controlar |
 | D-21 | Jugador que vuelve después de una baja   | Pertenencia nueva; no cuenta como nuevo                                 | Confirmada  |
-| D-22 | Corregir fechas con asistencias cargadas | Se rechaza el cambio                                                    | A controlar |
+| D-22 | Corregir fechas con asistencias cargadas | Se rechaza el cambio                                                    | Confirmada  |
 | D-23 | Temporadas                               | `season_year` en cada categoría                                         | Confirmada  |
 | D-24 | Pase de categoría                        | Persona + pertenencias (`category_players`)                             | Confirmada  |
 | D-25 | Año de nacimiento                        | Opcional, informativo; asignación manual                                | Confirmada  |
@@ -351,13 +351,13 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 | D-33 | Invitación a un club                     | Link de un solo uso, vence a los 7 días                                 | Confirmada  |
 | D-34 | Asistencia simultánea                    | Concurrencia optimista: el segundo en guardar recibe aviso              | A controlar |
 | D-30 | Quién entra a prueba                     | Marca "Viene a probar" en el alta; por defecto sí desde una clase       | A controlar |
+| D-35 | Keepalive y backup de Supabase           | GET diario a la REST API; dump semanal cifrado como artifact (90 días)  | Confirmada  |
 
 ### 9.2 ADRs pendientes
 
-| ADR    | Pregunta                                           | Bloquea |
-| ------ | -------------------------------------------------- | ------- |
-| ADR-03 | Confirmar modelo de asistencia (D-09, D-11, D-22). | Hito 3  |
-| ADR-04 | Cómo se genera el PDF de la categoría (US-503).    | US-503  |
+| ADR    | Pregunta                                        | Bloquea |
+| ------ | ----------------------------------------------- | ------- |
+| ADR-04 | Cómo se genera el PDF de la categoría (US-503). | US-503  |
 
 ### 9.3 ADRs resueltos
 
@@ -370,6 +370,10 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
   crean por temporada; el jugador es una persona del club con una pertenencia por cada paso
   por una categoría; "nuevo" = primera vez en el club; "abandono" = baja marcada por el
   entrenador; quien vuelve se carga con una pertenencia nueva y no cuenta como nuevo.
+- **ADR-03 — Modelo de asistencia** (D-09, D-11, D-22). Confirmado por el autor el
+  2026-12-09. Sólo se guardan los presentes (sin "ausente justificado"); una clase por
+  categoría y por día; un cambio de fechas que deje asistencias fuera de una pertenencia o de
+  una clase se rechaza con aviso, nunca borra asistencias.
 
 ---
 
@@ -657,16 +661,6 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Entidades:** `players`.
 - **Testing Mínimo:** unitario de la validación del teléfono (vacío, válido con `+54`, con
   letras, demasiado corto); pgTAP de los `check`.
-- **Archivos a crear:**
-
-  ```txt
-  supabase/migrations/0010_guardian_contact.sql
-  src/domain/players.ts (actualizar)
-  src/data/players-actions.ts (actualizar)
-  src/components/PlayerForm.tsx (actualizar)
-  tests/domain/players.test.ts (actualizar)
-  tests/db/players.test.sql (actualizar)
-  ```
 
 > ⚠️ **Esto tiene que controlarse** (D-32) — **Pregunta:** ¿cómo se guarda el contacto?
 > **Decisión:** un solo contacto por jugador (nombre libre + teléfono), opcional, tal como lo
@@ -706,7 +700,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 
 - **Objetivo del hito:** reemplazar la hoja de Excel: cargar clases, tomar asistencia y ver
   la grilla mensual.
-- **Épicas:** 2 · **Historias:** 6 · **Esfuerzo total estimado:** ~17 días·persona
+- **Épicas:** 3 · **Historias:** 7 · **Esfuerzo total estimado:** ~18 días·persona
 
 #### Épica H3-E1: Clases
 
@@ -773,15 +767,6 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Entidades:** `attendances`, `players`, `category_players`, `sessions`.
 - **Testing Mínimo:** integración: trigger rechaza jugador sin pertenencia en la categoría y
   fecha fuera de su pertenencia; `set_session_attendance` reemplaza el conjunto.
-- **Archivos a crear:**
-
-  ```txt
-  supabase/migrations/0006_attendances.sql
-  src/data/attendances.ts
-  src/app/(app)/clubes/[clubId]/categorias/[categoryId]/clases/[sessionId]/page.tsx
-  src/components/AttendanceToggle.tsx
-  tests/integration/attendances.test.ts
-  ```
 
 #### US-303 — Grilla mensual de la categoría
 
@@ -814,7 +799,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
   src/domain/grid.ts
   src/components/MonthGrid.tsx
   src/app/(app)/clubes/[clubId]/categorias/[categoryId]/page.tsx (actualizar)
-  tests/unit/grid.test.ts
+  tests/domain/grid.test.ts
   ```
 
 #### US-304 — Proteger la asistencia ante cambios de jugadores y clases
@@ -844,7 +829,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0007_attendance_integrity.sql
+  supabase/migrations/0009_attendance_integrity.sql
   tests/integration/attendance-integrity.test.ts
   ```
 
@@ -898,7 +883,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0008_trial.sql
+  supabase/migrations/0010_trial.sql
   src/domain/trial.ts
   src/data/trial.ts
   src/components/PlayerForm.tsx (actualizar)
@@ -953,7 +938,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0011_session_plan.sql
+  supabase/migrations/0008_session_plan.sql
   src/data/sessions-actions.ts (actualizar)
   src/app/(app)/clubes/[clubId]/categorias/[categoryId]/clases/[sessionId]/page.tsx (actualizar)
   tests/data/sessions-actions.test.ts (actualizar)
@@ -963,6 +948,42 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 > ✅ **Confirmada** (D-31) — **Pregunta:** ¿el plan admite formato (negritas, listas)?
 > **Decisión:** texto plano con saltos de línea. **Por qué:** Markdown necesita una librería
 > para mostrarse y sanitizar HTML; para planificar una clase alcanza con renglones.
+
+#### Épica H3-E3: Operación
+
+#### US-307 — Keepalive diario y backup semanal de Supabase
+
+- **Esfuerzo:** S (1 día) · **Prioridad:** Alta · **Dependencias:** US-101
+- **Objetivo Funcional:** que el proyecto de Supabase (plan Free) no se pause por inactividad
+  y que exista una copia de los datos fuera de Supabase.
+- **Narrativa:** Como entrenador, quiero que la app no se apague una semana sin uso y que mis
+  datos tengan un respaldo, para no perder el historial de asistencia.
+- **Detalle técnico:**
+  - `.github/workflows/keepalive.yml`: todos los días (`cron`) y a mano (`workflow_dispatch`),
+    un `curl` a `https://<SUPABASE_PROJECT_ID>.supabase.co/rest/v1/clubs?select=id&limit=1`
+    con la clave publicable. La consulta llega a PostgreSQL (RLS devuelve `[]`), que es la
+    actividad que evita la pausa de los 7 días.
+  - `.github/workflows/backup.yml`: todas las semanas y a mano, `supabase db dump --remote` en
+    tres archivos (roles, esquema y datos), comprimidos y cifrados con GPG simétrico
+    (AES-256) usando el secreto `BACKUP_PASSPHRASE`; se suben como artifact con retención de
+    90 días. El repo es público: el backup **nunca** se sube sin cifrar.
+  - Secretos nuevos en el environment `production`: `SUPABASE_PUBLISHABLE_KEY` y
+    `BACKUP_PASSPHRASE`. Restauración documentada en `docs/configuracion-produccion.md`.
+- **Criterios de Aceptación:**
+  - AC1: el keepalive corre una vez por día y falla (rojo) si la API no responde 200.
+  - AC2: el backup corre una vez por semana y deja un artifact cifrado que vence a los 90 días.
+  - AC3: el artifact no se puede leer sin `BACKUP_PASSPHRASE` y la guía explica cómo
+    restaurarlo.
+- **Reglas de Negocio:** ninguna; criticidad "Crítico" de la sección 12 (pérdida de datos).
+- **Entidades:** todas (sólo lectura).
+- **Testing Mínimo:** ejecución manual de ambos workflows (`workflow_dispatch`) y
+  descifrado de un backup en local.
+
+> ✅ **Confirmada** (D-35) — **Pregunta:** ¿cómo se mantiene vivo y respaldado el proyecto en
+> el plan Free? **Decisión:** keepalive con la acción más corta posible (un `curl`) y backup
+> semanal cifrado como artifact de GitHub Actions. **Por qué:** Supabase Free pausa el
+> proyecto tras 7 días sin actividad y no ofrece backups descargables; el repo es público, así
+> que un dump sin cifrar expondría datos de menores y teléfonos de tutores.
 
 ---
 
@@ -1000,7 +1021,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0009_stats_views.sql
+  supabase/migrations/0011_stats_views.sql
   supabase/seed.sql
   src/data/stats.ts
   tests/integration/stats.test.ts
@@ -1032,7 +1053,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
   src/app/(app)/clubes/[clubId]/categorias/[categoryId]/estadisticas/page.tsx
   src/components/BarChart.tsx
   src/domain/totals.ts
-  tests/unit/totals.test.ts
+  tests/domain/totals.test.ts
   ```
 
 #### US-403 — Ranking de asistencia
@@ -1448,7 +1469,8 @@ Los tiempos asumen un único desarrollador sin guardia.
   PR a `main`. Vercel genera preview por PR.
 - **Migraciones en producción:** las aplica el job `deploy-db` de `ci.yml` en cada push a
   `main`, después de que pasen los checks (`supabase db push --remote`). Secretos en GitHub:
-  `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`. Vercel despliega el
+  `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD` (y, desde US-307,
+  `SUPABASE_PUBLISHABLE_KEY` y `BACKUP_PASSPHRASE`). Vercel despliega el
   código en paralelo, así que las migraciones tienen que ser compatibles con el código anterior
   (agregar sí; renombrar o borrar columnas, en dos pasos).
 - **Pasos de un release:** 1) todas las historias del hito mergeadas (y `deploy-db` verde); 2) actualizar `CHANGELOG.md`; 3) tag `vX.Y.Z`; 4) verificar producción.
@@ -1567,3 +1589,12 @@ El documento se revisó cuatro veces después del primer borrador. Correcciones 
 - Migraciones nuevas `0010` a `0014`. Los números siguen el orden del documento; si una
   historia se implementa antes que otra con número menor, se renumera al implementarla.
 - Carga por hito: H2 ~17, H3 ~17 y H6 ~9 días·persona.
+
+**Iteración 8 — cierre del Hito 3 y operación (2026-12-09):**
+
+- ADR-03 resuelto: D-09, D-11 y D-22 confirmadas.
+- Migraciones renumeradas por orden de implementación: `0007` fue el contacto del tutor
+  (US-207), `0008` plan de clase (US-306), `0009` integridad de asistencia (US-304), `0010`
+  prueba (US-305) y `0011` vistas (US-401). Hito 6 conserva `0012` a `0014`.
+- Los tests unitarios viven en `tests/domain/` (no existe `tests/unit/`).
+- US-307 (Hito 3, épica nueva H3-E3): keepalive diario y backup semanal cifrado (D-35).

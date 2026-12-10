@@ -1,0 +1,103 @@
+name: Backup Supabase
+
+# Supabase Free no ofrece backups descargables (US-307, D-35). Una vez por semana se hace un
+# dump de la base de producción, se cifra con GPG y se guarda como artifact por 90 días.
+# El repo es PÚBLICO: el dump tiene datos de menores y teléfonos de tutores, así que nunca se
+# sube ni se imprime sin cifrar.
+on:
+  schedule:
+    # Todos los lunes a las 07:43 UTC (04:43 en Argentina), lejos de la hora en punto.
+    - cron: "43 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    # Los secretos viven en el environment "production" (sólo accesible desde main).
+    environment: production
+    timeout-minutes: 30
+    # Nunca dos backups a la vez; el segundo espera al primero.
+    concurrency:
+      group: backup
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Instala el CLI de Supabase con la versión fijada en package-lock.json (igual que ci.yml).
+      - run: npm ci
+
+      # Tres archivos, como indica la guía "Backup and restore using the CLI" de Supabase:
+      # roles, esquema (sin los esquemas que administra Supabase) y datos. El dump de datos
+      # SÍ incluye los datos de auth (auth.users, al que apunta clubs.coach_id) y storage;
+      # excluye supabase_migrations. pg_dump corre en Docker (disponible en ubuntu-latest).
+      - name: Dump de la base
+        env:
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_ACCESS_TOKEN:?Falta el secreto SUPABASE_ACCESS_TOKEN en el environment production}"
+          : "${SUPABASE_PROJECT_ID:?Falta el secreto SUPABASE_PROJECT_ID en el environment production}"
+          : "${SUPABASE_DB_PASSWORD:?Falta el secreto SUPABASE_DB_PASSWORD en el environment production}"
+          # Se valida antes del dump para no generar texto plano que después no se pueda cifrar.
+          : "${BACKUP_PASSPHRASE:?Falta el secreto BACKUP_PASSPHRASE en el environment production}"
+          umask 077
+          dir="$RUNNER_TEMP/backup"
+          mkdir -p "$dir"
+          npx supabase db dump --remote="$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD" \
+            --role-only -f "$dir/roles.sql"
+          npx supabase db dump --remote="$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD" \
+            -f "$dir/schema.sql"
+          npx supabase db dump --remote="$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD" \
+            --data-only --use-copy -f "$dir/data.sql"
+          # Sólo tamaños: el contenido nunca va al log.
+          for f in roles schema data; do
+            test -s "$dir/$f.sql" || { echo "::error::$f.sql quedó vacío"; exit 1; }
+          done
+          wc -c "$dir"/*.sql
+
+      # Comprime, cifra con AES-256 (la clave entra por stdin, nunca en la línea de comandos)
+      # y borra el texto plano. Después descifra en memoria para comprobar que el archivo se
+      # puede abrir con BACKUP_PASSPHRASE.
+      - name: Comprimir y cifrar
+        id: encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          : "${BACKUP_PASSPHRASE:?Falta el secreto BACKUP_PASSPHRASE en el environment production}"
+          umask 077
+          dir="$RUNNER_TEMP/backup"
+          name="supabase-backup-$(date -u +%Y-%m-%d)"
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          tar -czf "$dir/$name.tar.gz" -C "$dir" roles.sql schema.sql data.sql
+          rm -f "$dir"/roles.sql "$dir"/schema.sql "$dir"/data.sql
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
+            --symmetric --cipher-algo AES256 --passphrase-fd 0 \
+            --output "$out/$name.tar.gz.gpg" "$dir/$name.tar.gz"
+          rm -f "$dir/$name.tar.gz"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback \
+            --passphrase-fd 0 --decrypt "$out/$name.tar.gz.gpg" | tar -tzf - > /dev/null
+          wc -c "$out/$name.tar.gz.gpg"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "path=$out/$name.tar.gz.gpg" >> "$GITHUB_OUTPUT"
+
+      # Se sube sólo el archivo cifrado.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.encrypt.outputs.name }}
+          path: ${{ steps.encrypt.outputs.path }}
+          retention-days: 90
+          if-no-files-found: error

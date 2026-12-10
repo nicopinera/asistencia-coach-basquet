@@ -71,6 +71,7 @@ const valid: PlayerFields = {
   joinedOn: "2026-03-02",
   guardianName: "",
   guardianPhone: "",
+  startedOnTrial: false,
 };
 
 describe("isValidIsoDate", () => {
@@ -123,8 +124,18 @@ describe("parsePlayerInput", () => {
         joinedOn: "2026-03-02",
         guardianName: null,
         guardianPhone: null,
+        startedOnTrial: false,
       },
     });
+  });
+
+  test('US-305: pasa la marca "Viene a probar"', () => {
+    const result = parsePlayerInput(
+      { ...valid, startedOnTrial: true },
+      2026,
+      2026,
+    );
+    expect(result).toMatchObject({ ok: true, value: { startedOnTrial: true } });
   });
 
   test("el año de nacimiento es opcional (D-25)", () => {
