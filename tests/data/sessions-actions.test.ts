@@ -129,6 +129,21 @@ describe("updateSessionDate", () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
+  test("US-304 AC3: si algún presente no estaba en la fecha nueva (AT002), lo avisa", async () => {
+    mocks.state.results = [{ data: null, error: { code: "AT002" } }];
+
+    const state = await updateSessionDate(
+      "cat-1",
+      "s-1",
+      {},
+      form("2026-03-01"),
+    );
+
+    expect(state).toEqual({ error: "Hay asistencias fuera de esas fechas" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   test("si no actualizó ninguna fila (ajena o de otra categoría), error genérico", async () => {
     mocks.state.results = [{ data: [], error: null }];
 

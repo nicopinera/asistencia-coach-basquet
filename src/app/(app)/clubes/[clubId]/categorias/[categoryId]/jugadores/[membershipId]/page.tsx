@@ -150,12 +150,13 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
 
       <MembershipStatus membership={membership} category={category} />
 
-      {/* AC4 de US-203: confirmación simple (sin escribir el nombre). */}
+      {/* AC4 de US-203: confirmación simple (sin escribir el nombre). US-304: con asistencias la
+          base lo rechaza (RN-05) y la acción muestra "Tiene asistencias: dalo de baja". */}
       <DeleteButton
         action={deletePlayer.bind(null, membership.id)}
         triggerLabel="Eliminar jugador"
         title={`Eliminar a ${fullName}`}
-        description="Se quita de esta categoría. Si no está en otra categoría del club, también se borra del club. Usalo para corregir errores de carga; si dejó de venir, dalo de baja."
+        description="Se quita de esta categoría. Si no está en otra categoría del club, también se borra del club. Usalo para corregir errores de carga: si ya tiene asistencias no se puede eliminar. Si dejó de venir, dalo de baja."
       />
     </section>
   );

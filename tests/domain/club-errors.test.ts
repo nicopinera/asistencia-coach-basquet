@@ -17,9 +17,17 @@ describe("assignErrorMessage", () => {
   });
 });
 
+// US-304: códigos propios de los triggers de 0009_attendance_integrity.
+const HAS_ATTENDANCES = "Tiene asistencias: dalo de baja";
+const OUTSIDE_DATES = "Hay asistencias fuera de esas fechas";
+
 describe("leaveErrorMessage", () => {
   test("check_violation (23514): fecha de baja inválida", () => {
     expect(leaveErrorMessage("23514")).toMatch(/fecha de baja/);
+  });
+
+  test("US-304 AC2: AT002 es una baja que deja asistencias afuera", () => {
+    expect(leaveErrorMessage("AT002")).toBe(OUTSIDE_DATES);
   });
 
   test("cualquier otro código da un mensaje genérico", () => {
@@ -34,6 +42,14 @@ describe("playerErrorMessage", () => {
 
   test("check_violation (23514): fecha inválida para la categoría", () => {
     expect(playerErrorMessage("23514")).toMatch(/fecha de alta/);
+  });
+
+  test("US-304 AC1: AT001 es un jugador con asistencias (no se borra)", () => {
+    expect(playerErrorMessage("AT001")).toBe(HAS_ATTENDANCES);
+  });
+
+  test("US-304: AT002 es un cambio de alta que deja asistencias afuera", () => {
+    expect(playerErrorMessage("AT002")).toBe(OUTSIDE_DATES);
   });
 
   test("cualquier otro código da un mensaje genérico", () => {
@@ -68,6 +84,10 @@ describe("categoryErrorMessage", () => {
 describe("sessionErrorMessage", () => {
   test("AC2: unique_violation (23505) es una clase repetida", () => {
     expect(sessionErrorMessage("23505")).toBe("Ya hay una clase ese día.");
+  });
+
+  test("US-304 AC3: AT002 es una fecha en la que algún presente no estaba", () => {
+    expect(sessionErrorMessage("AT002")).toBe(OUTSIDE_DATES);
   });
 
   test.each(["23514", "22007", "22008"])(

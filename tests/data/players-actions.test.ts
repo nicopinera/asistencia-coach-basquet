@@ -268,6 +268,20 @@ describe("updatePlayer", () => {
     );
   });
 
+  test("US-304: si el alta nueva deja asistencias afuera (AT002), lo avisa sin cambiar el nombre", async () => {
+    mocks.getMembership.mockResolvedValue(membership);
+    mocks.state.results = [{ error: { code: "AT002" } }];
+
+    const state = await updatePlayer("m-1", {}, form(fields));
+
+    expect(state).toEqual({
+      error: "Hay asistencias fuera de esas fechas",
+      values,
+    });
+    expect(mocks.calls).not.toContainEqual(["from", ["players"]]);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   test("si la fecha falla en la base, no cambia el nombre", async () => {
     mocks.getMembership.mockResolvedValue(membership);
     mocks.state.results = [{ error: { code: "23514" } }];
@@ -312,6 +326,16 @@ describe("deletePlayer", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/clubes");
   });
 
+  test("US-304 AC1: con asistencias (AT001) avisa que hay que darlo de baja", async () => {
+    mocks.state.results = [{ error: { code: "AT001" } }];
+
+    const state = await deletePlayer("m-1");
+
+    expect(state).toEqual({ error: "Tiene asistencias: dalo de baja" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
   test("si falla, devuelve el error y no redirige", async () => {
     mocks.state.results = [{ error: { code: "XX000" } }];
 
@@ -354,6 +378,17 @@ describe("markLeft (US-204)", () => {
 
     expect(state.error).toMatch(/anterior al alta/);
     expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  test("US-304 AC2: una baja anterior a su última asistencia (AT002) se rechaza", async () => {
+    mocks.getMembership.mockResolvedValue(active);
+    mocks.state.results = [{ error: { code: "AT002" } }];
+
+    const state = await markLeft("m-1", {}, form({ left_on: "2026-03-10" }));
+
+    expect(state).toEqual({ error: "Hay asistencias fuera de esas fechas" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   test("si la base rechaza (23514), traduce el error", async () => {
