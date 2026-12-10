@@ -39,12 +39,12 @@ Completes Hito 3 of docs/PRD.md (US-303..US-306; US-301/302 already merged) and 
 
 ## Tasks
 
-- T1 S6 inline — PRD: ADR-03 resolved, US-307 added, numbering fixes. commit: pending
-- T2 S4 inline — US-306 migration 0008_session_plan, action, UI, guía, tests. commit: pending
-- T3 S2 inline — US-304 migration 0009_attendance_integrity, error translation, tests. commit: pending
-- T4 S1 inline — US-303 domain grid, getMonthGrid, MonthGrid, category page, tests. commit: pending
-- T5 S3 inline — US-305 migration 0010_trial, trialStatus, club N, PlayerForm, badges, grid P, guía, tests. commit: pending
-- T6 S5 inline — US-307 keepalive.yml + backup.yml + docs/configuracion-produccion.md. commit: pending
+- T1 S6 inline — PRD: ADR-03 resolved, US-307 added, numbering fixes. commit: df3ae57
+- T2 S4 inline — US-306 migration 0008_session_plan, action, UI, guía, tests. commit: 5ded66c (pgTAP PASS after db reset) — slice boundary 1 (~496 lines)
+- T3 S2 worker — US-304 migration 0009_attendance_integrity, error translation, tests. commit: ab2930b (Risk: item 1 — independent verify + native review)
+- T4 S1 worker — US-303 domain grid, getMonthGrid, MonthGrid, category page, tests. commit: cf2e1c2 (getMonthGrid integration test added in T5)
+- T5 S3 worker — US-305 migration 0010_trial, trialStatus, club N, PlayerForm, badges, grid P, guía, tests (+ getMonthGrid integration test for T4). commit: a3a03c8 (377 vitest + 148 pgTAP green)
+- T6 S5 worker — US-307 keepalive.yml + backup.yml + docs/configuracion-produccion.md. commit: 2ca2c62 (static checks OK; real run needs user secrets SUPABASE_PUBLISHABLE_KEY + BACKUP_PASSPHRASE and workflow_dispatch from main)
 
 ## Log
 
@@ -60,3 +60,11 @@ Completes Hito 3 of docs/PRD.md (US-303..US-306; US-301/302 already merged) and 
 - L3 (evidence): US-301/302 done; 303-306 missing; repo is PUBLIC (nicopinera/asistencia-coach-basquet);
   existing migrations end at 0007_guardian_contact, so PRD numbers 0007/0008/0011 are renumbered
   to 0008 (plan), 0009 (integrity), 0010 (trial).
+- L4 (evidence, verify T3): AC1-AC3 + RN-07 cascades met, no blocking findings. Advisories:
+  (1) pre-existing: a coach can change players.club_id to another own club and then delete that
+  club, cascading the attendances (app never changes club_id; coach can already delete
+  attendances directly); (2) concurrent membership shrink + attendance save can leave an
+  uncovered attendance (also true of 0006); (3) deleteSession cascades attendance by design.
+- L5 (native review): ab2930b review lineage review-8adb9603150c65cb (worktree
+  ../asistencia-coach-rv-t3, base cf2e1c2) blocked: configuration — no model configured for
+  review-risk in the agent model routing; actor: user. Pending: configure it, then resume.
