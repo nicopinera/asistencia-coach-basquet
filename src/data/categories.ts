@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export type Category = {
@@ -26,7 +27,8 @@ export async function listCategories(
 }
 
 // null si no existe, es de un club ajeno (RLS la oculta) o el id no es un uuid válido.
-export async function getCategory(
+// cache(): una sola consulta por request aunque la pidan el layout y la página.
+export const getCategory = cache(async function getCategory(
   categoryId: string,
 ): Promise<Category | null> {
   const supabase = await createClient();
@@ -39,4 +41,4 @@ export async function getCategory(
   if (error?.code === "22P02") return null;
   if (error) throw error;
   return data;
-}
+});

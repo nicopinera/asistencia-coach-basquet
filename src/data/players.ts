@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export type Player = {
@@ -50,7 +51,8 @@ export async function listPlayers(
 }
 
 /** null si no existe, es ajena (RLS) o el id no es un uuid. */
-export async function getMembership(
+// cache(): una sola consulta por request aunque la pidan varios componentes.
+export const getMembership = cache(async function getMembership(
   membershipId: string,
 ): Promise<Membership | null> {
   const supabase = await createClient();
@@ -63,7 +65,7 @@ export async function getMembership(
   if (error?.code === "22P02") return null;
   if (error) throw error;
   return data as unknown as Membership | null;
-}
+});
 
 /** Todas las personas del club: candidatas para "¿Es este jugador?" (AC6). */
 export async function listClubPlayers(clubId: string): Promise<Player[]> {

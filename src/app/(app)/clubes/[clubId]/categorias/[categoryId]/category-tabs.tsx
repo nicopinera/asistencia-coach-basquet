@@ -10,6 +10,24 @@ const TABS = [
   { segment: "/estadisticas", label: "Estadísticas" },
 ];
 
+const TAB_CLASSES = "flex min-h-11 items-center whitespace-nowrap px-3";
+
+// Mismo dibujo que las pestañas, sin links: fallback del <Suspense> mientras llega la URL.
+// Así la barra ya está en el shell prefetcheado y no salta cuando aparecen las reales.
+export function CategoryTabsPlaceholder() {
+  return (
+    <nav aria-label="Secciones de la categoría" className="overflow-x-auto">
+      <ul className="flex gap-1 border-b border-line-strong">
+        {TABS.map((tab) => (
+          <li key={tab.label}>
+            <span className={`${TAB_CLASSES} text-muted`}>{tab.label}</span>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function CategoryTabs({ basePath }: { basePath: string }) {
   const pathname = usePathname();
   return (
@@ -27,7 +45,7 @@ export function CategoryTabs({ basePath }: { basePath: string }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-11 items-center whitespace-nowrap px-3 no-underline ${
+                className={`${TAB_CLASSES} no-underline ${
                   active
                     ? "border-b-2 border-accent font-semibold"
                     : "text-muted"
