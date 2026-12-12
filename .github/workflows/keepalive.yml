@@ -19,8 +19,9 @@ jobs:
     environment: production
     timeout-minutes: 2
     steps:
-      # Un GET con la clave publicable (la misma que usa el navegador): PostgREST ejecuta la
-      # consulta en PostgreSQL y, como anon no tiene políticas RLS sobre clubs, devuelve [].
+      # Un GET con la clave publicable (la misma que usa el navegador) a la función keepalive()
+      # (migración 0011): PostgREST ejecuta "select 1" en PostgreSQL y devuelve 1. anon no tiene
+      # GRANT sobre ninguna tabla, sólo sobre esta función.
       # Si la API no responde 2xx, curl falla y el workflow queda en rojo.
       - name: Consultar la API REST
         env:
@@ -31,4 +32,4 @@ jobs:
           : "${SUPABASE_PUBLISHABLE_KEY:?Falta el secreto SUPABASE_PUBLISHABLE_KEY en el environment production}"
           curl --fail-with-body -sS --max-time 30 \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-            "https://${SUPABASE_PROJECT_ID}.supabase.co/rest/v1/clubs?select=id&limit=1"
+            "https://${SUPABASE_PROJECT_ID}.supabase.co/rest/v1/rpc/keepalive"
