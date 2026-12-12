@@ -55,19 +55,23 @@ Pilares:
 - Pruebas de carga y observabilidad de la web y la base (US-504, US-505, D-27).
 - Contacto del tutor de cada jugador (US-207) y plan escrito de cada clase (US-306).
 - Después de v1.0 (v1.1): clubes compartidos entre varios entrenadores (Hito 6, D-04).
+- Después de v1.1 (v1.2, Hito 7): carga rápida y ficha ampliada del jugador, apto médico con
+  vencimiento, campanita de avisos, clases recurrentes, alerta de inasistencias consecutivas,
+  exportar el mes a Excel y resumen del mes para WhatsApp.
+- Después de v1.2 (v1.3, Hito 8): planificación con una biblioteca de ejercicios y
+  periodización por mes.
+- **Toda la app es gratuita** (D-43). El cobro de suscripciones queda para el futuro.
 
-**Fuera de alcance (v1.0):**
+**Fuera de alcance:**
 
 - Compartir categorías sueltas entre entrenadores (se comparte el club entero, D-04).
 - Importar planillas de Excel existentes (ver D-14).
-- Exportar a Excel (ver D-14). El PDF de la categoría sí entra (US-503).
-- Clases recurrentes / calendario automático de clases (ver D-08).
 - Estado "ausente justificado" (ver D-09).
 - Modo offline (ver D-15).
 - App nativa móvil (se cubre con web responsive).
-- Datos de jugadores más allá de nombre, año de nacimiento, fechas y un contacto (varios
-  contactos, fecha de nacimiento completa).
 - Asignación automática de categoría por año de nacimiento (ver D-25).
+- Cobro de suscripciones (D-43) y evaluaciones periódicas de jugadores (D-44): roadmap.
+- Número de camiseta del jugador (descartado por el autor).
 
 ### 1.4 Métricas de éxito
 
@@ -148,6 +152,14 @@ durante la clase, sin mantener fórmulas.
 | `club_members`          | `club_id → clubs`, `user_id → auth.users`, `role` (`owner` / `coach`), PK compuesta                                                                                             | Quién tiene acceso a un club (Hito 6).                                                                         |
 | `club_invites`          | `id`, `club_id → clubs`, `token`, `role`, `expires_at`, `created_by`                                                                                                            | Invitación de un solo uso (Hito 6).                                                                            |
 | `attendances`           | `session_id → sessions`, `player_id → players`, PK compuesta                                                                                                                    | Existe una fila sólo si el jugador estuvo **presente**.                                                        |
+| `exercises`             | `id`, `source_id` (id en el repo de ejercicios), `name`, `fundamentals` (text[]), `minutes`, `description`                                                                      | Biblioteca de ejercicios (Hito 8). Campos finales según el JSON del autor (ADR-05).                            |
+| `session_exercises`     | `session_id → sessions`, `exercise_id → exercises`, `position`, `minutes`                                                                                                       | Ejercicios de una clase, en orden (Hito 8).                                                                    |
+| `category_month_goals`  | `category_id → categories`, `month` (date, día 1), `goal` (text), PK compuesta                                                                                                  | Objetivo del mes de una categoría: periodización (Hito 8).                                                     |
+
+Columnas que agrega el Hito 7: `players.medical_cleared_until` (date, nullable; US-702),
+`categories.training_days` (smallint[], días de la semana; US-704) y
+`clubs.absence_alert_sessions` (smallint, 0 = sin alerta; US-705). Los datos de la ficha
+ampliada (US-701) se definen con el autor (D-38).
 
 Relaciones:
 
@@ -291,23 +303,30 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **RN-12** En un club compartido, el `owner` puede borrar el club, invitar y quitar
   miembros; el `coach` gestiona todo lo demás. Un club tiene siempre al menos un `owner`
   (D-04).
+- **RN-13** Un jugador tiene apto médico sólo si su fecha de vencimiento es hoy o posterior.
+  Vencido, el apto se muestra destildado y bloqueado hasta cargar una fecha nueva (D-39).
+- **RN-14** Un jugador con `N` ausencias seguidas en clases de su categoría genera un aviso
+  (`N` por club, 0 = sin aviso). El aviso es una sugerencia: la baja sigue siendo manual
+  (RN-10, D-36).
+- **RN-15** Todas las funciones son gratuitas para todos los entrenadores (D-43).
 
 ---
 
 ## 8. Requisitos No Funcionales
 
-| Categoría      | Requisito                                                                                   | Objetivo                       |
-| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
-| Usabilidad     | Diseño mobile-first; toda pantalla usable en 360 px de ancho.                               | 100% de pantallas.             |
-| Usabilidad     | Toma de asistencia con 20 jugadores.                                                        | < 60 s.                        |
-| Rendimiento    | Carga de pantallas de estadísticas con 1 año de datos de 4 categorías.                      | < 2 s en 4G.                   |
-| Seguridad      | RLS activo en todas las tablas; tests que verifican que un entrenador no lee datos de otro. | 0 tablas sin RLS.              |
-| Seguridad      | La clave `service_role` nunca llega al navegador.                                           | Verificado en revisión.        |
-| Rendimiento    | Prueba de carga k6 sobre estadísticas y toma de asistencia (US-504).                        | p95 < 2 s, errores < 1 %.      |
-| Observabilidad | Errores de producción (servidor y navegador) registrados con contexto (US-505).             | 100% en Sentry.                |
-| Disponibilidad | La que dan los planes de Vercel y Supabase.                                                 | Sin objetivo propio en v1.     |
-| Accesibilidad  | Controles con etiqueta, contraste AA, operables con teclado.                                | Lighthouse Accesibilidad ≥ 90. |
-| Costo          | Funcionar dentro de los planes gratuitos de Vercel y Supabase.                              | USD 0/mes en v1.               |
+| Categoría      | Requisito                                                                                                                      | Objetivo                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| Usabilidad     | Diseño mobile-first; toda pantalla usable en 360 px de ancho.                                                                  | 100% de pantallas.             |
+| Usabilidad     | Toma de asistencia con 20 jugadores.                                                                                           | < 60 s.                        |
+| Rendimiento    | Carga de pantallas de estadísticas con 1 año de datos de 4 categorías.                                                         | < 2 s en 4G.                   |
+| Seguridad      | RLS activo en todas las tablas; tests que verifican que un entrenador no lee datos de otro.                                    | 0 tablas sin RLS.              |
+| Seguridad      | La clave `service_role` nunca llega al navegador.                                                                              | Verificado en revisión.        |
+| Seguridad      | El token del repo de ejercicios vive sólo en el servidor (sin `NEXT_PUBLIC_`), de sólo lectura y limitado a ese repo (Hito 8). | Verificado en revisión.        |
+| Rendimiento    | Prueba de carga k6 sobre estadísticas y toma de asistencia (US-504).                                                           | p95 < 2 s, errores < 1 %.      |
+| Observabilidad | Errores de producción (servidor y navegador) registrados con contexto (US-505).                                                | 100% en Sentry.                |
+| Disponibilidad | La que dan los planes de Vercel y Supabase.                                                                                    | Sin objetivo propio en v1.     |
+| Accesibilidad  | Controles con etiqueta, contraste AA, operables con teclado.                                                                   | Lighthouse Accesibilidad ≥ 90. |
+| Costo          | Funcionar dentro de los planes gratuitos de Vercel y Supabase.                                                                 | USD 0/mes en v1.               |
 
 ---
 
@@ -315,49 +334,59 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 
 ### 9.1 Decisiones tomadas en este documento (a validar)
 
-| ID   | Tema                                     | Decisión                                                                | Estado      |
-| ---- | ---------------------------------------- | ----------------------------------------------------------------------- | ----------- |
-| D-01 | Métricas de éxito                        | Sección 1.4                                                             | A controlar |
-| D-02 | Stack                                    | Next.js + TS + Tailwind en Vercel, Supabase                             | Confirmada  |
-| D-03 | NFR                                      | Mobile-first, costo 0                                                   | A controlar |
-| D-04 | Clubes compartidos                       | Sí, club entero, roles `owner`/`coach`; en v1.1 (Hito 6)                | Confirmada  |
-| D-05 | Jugador nuevo                            | Primera pertenencia en el club                                          | Confirmada  |
-| D-06 | Abandono                                 | Baja manual con fecha; fin de año no cuenta                             | Confirmada  |
-| D-07 | Período anual                            | Año calendario = temporada                                              | Confirmada  |
-| D-08 | Clases recurrentes                       | No, carga manual por fecha                                              | A controlar |
-| D-09 | Ausencias                                | Sólo se guardan presentes; sin justificados                             | Confirmada  |
-| D-10 | Jugador en varias categorías a la vez    | Sí; en el club cuenta una vez                                           | A controlar |
-| D-11 | Dos clases el mismo día                  | No                                                                      | Confirmada  |
-| D-12 | Idioma del código                        | Inglés en código/base, español en UI/docs                               | A controlar |
-| D-13 | Prácticas de ingeniería                  | Sección 6                                                               | A controlar |
-| D-14 | Importar/exportar Excel; exportar PDF    | Excel fuera de v1; PDF de categoría en v1                               | Confirmada  |
-| D-15 | Offline                                  | Fuera de v1                                                             | A controlar |
-| D-16 | Borrado                                  | RN-05 y RN-07                                                           | A controlar |
-| D-17 | Autenticación                            | Email + contraseña                                                      | A controlar |
-| D-18 | Ranking: período                         | Mes, año o rango, por categoría                                         | A controlar |
-| D-19 | Versionado y ramas                       | Sección 13                                                              | A controlar |
-| D-20 | "% nuevos en total"                      | Total del club, no de todos los clubes                                  | A controlar |
-| D-21 | Jugador que vuelve después de una baja   | Pertenencia nueva; no cuenta como nuevo                                 | Confirmada  |
-| D-22 | Corregir fechas con asistencias cargadas | Se rechaza el cambio                                                    | Confirmada  |
-| D-23 | Temporadas                               | `season_year` en cada categoría                                         | Confirmada  |
-| D-24 | Pase de categoría                        | Persona + pertenencias (`category_players`)                             | Confirmada  |
-| D-25 | Año de nacimiento                        | Opcional, informativo; asignación manual                                | Confirmada  |
-| D-26 | Landing y guía de uso                    | `/` y `/guia` públicas, guía estática                                   | Confirmada  |
-| D-27 | Pruebas de carga y observabilidad        | k6 + Grafana, Sentry, Speed Insights, pg_stat_statements; planes gratis | Confirmada  |
-| D-28 | Período de prueba                        | `N` clases presentes por club, en todas sus categorías; baja manual     | Confirmada  |
-| D-29 | Prueba en las estadísticas               | Activo sí; nuevo y abandono no si deja en prueba; se cuenta aparte      | A controlar |
-| D-31 | Plan de la clase                         | Texto plano con saltos de línea, hasta 2000 caracteres                  | Confirmada  |
-| D-32 | Contacto del tutor                       | Uno por jugador, opcional, nombre + teléfono tal como se escribe        | A controlar |
-| D-33 | Invitación a un club                     | Link de un solo uso, vence a los 7 días                                 | Confirmada  |
-| D-34 | Asistencia simultánea                    | Concurrencia optimista: el segundo en guardar recibe aviso              | A controlar |
-| D-30 | Quién entra a prueba                     | Marca "Viene a probar" en el alta; por defecto sí desde una clase       | A controlar |
-| D-35 | Keepalive y backup de Supabase           | GET diario a la REST API; dump semanal cifrado como artifact (90 días)  | Confirmada  |
+| ID   | Tema                                     | Decisión                                                                     | Estado      |
+| ---- | ---------------------------------------- | ---------------------------------------------------------------------------- | ----------- |
+| D-01 | Métricas de éxito                        | Sección 1.4                                                                  | A controlar |
+| D-02 | Stack                                    | Next.js + TS + Tailwind en Vercel, Supabase                                  | Confirmada  |
+| D-03 | NFR                                      | Mobile-first, costo 0                                                        | A controlar |
+| D-04 | Clubes compartidos                       | Sí, club entero, roles `owner`/`coach`; en v1.1 (Hito 6)                     | Confirmada  |
+| D-05 | Jugador nuevo                            | Primera pertenencia en el club                                               | Confirmada  |
+| D-06 | Abandono                                 | Baja manual con fecha; fin de año no cuenta                                  | Confirmada  |
+| D-07 | Período anual                            | Año calendario = temporada                                                   | Confirmada  |
+| D-08 | Clases recurrentes                       | Sí (Hito 7): días por categoría y "Generar clases del mes"                   | A controlar |
+| D-09 | Ausencias                                | Sólo se guardan presentes; sin justificados                                  | Confirmada  |
+| D-10 | Jugador en varias categorías a la vez    | Sí; en el club cuenta una vez                                                | A controlar |
+| D-11 | Dos clases el mismo día                  | No                                                                           | Confirmada  |
+| D-12 | Idioma del código                        | Inglés en código/base, español en UI/docs                                    | A controlar |
+| D-13 | Prácticas de ingeniería                  | Sección 6                                                                    | A controlar |
+| D-14 | Importar/exportar Excel; exportar PDF    | PDF en v1; exportar el mes a Excel (CSV) en v1.2; importar, fuera            | A controlar |
+| D-15 | Offline                                  | Fuera de v1                                                                  | A controlar |
+| D-16 | Borrado                                  | RN-05 y RN-07                                                                | A controlar |
+| D-17 | Autenticación                            | Email + contraseña                                                           | A controlar |
+| D-18 | Ranking: período                         | Mes, año o rango, por categoría                                              | A controlar |
+| D-19 | Versionado y ramas                       | Sección 13                                                                   | A controlar |
+| D-20 | "% nuevos en total"                      | Total del club, no de todos los clubes                                       | A controlar |
+| D-21 | Jugador que vuelve después de una baja   | Pertenencia nueva; no cuenta como nuevo                                      | Confirmada  |
+| D-22 | Corregir fechas con asistencias cargadas | Se rechaza el cambio                                                         | Confirmada  |
+| D-23 | Temporadas                               | `season_year` en cada categoría                                              | Confirmada  |
+| D-24 | Pase de categoría                        | Persona + pertenencias (`category_players`)                                  | Confirmada  |
+| D-25 | Año de nacimiento                        | Opcional, informativo; asignación manual                                     | Confirmada  |
+| D-26 | Landing y guía de uso                    | `/` y `/guia` públicas, guía estática                                        | Confirmada  |
+| D-27 | Pruebas de carga y observabilidad        | k6 + Grafana, Sentry, Speed Insights, pg_stat_statements; planes gratis      | Confirmada  |
+| D-28 | Período de prueba                        | `N` clases presentes por club, en todas sus categorías; baja manual          | Confirmada  |
+| D-29 | Prueba en las estadísticas               | Activo sí; nuevo y abandono no si deja en prueba; se cuenta aparte           | A controlar |
+| D-31 | Plan de la clase                         | Texto plano con saltos de línea, hasta 2000 caracteres                       | Confirmada  |
+| D-32 | Contacto del tutor                       | Uno por jugador, opcional, nombre + teléfono tal como se escribe             | A controlar |
+| D-33 | Invitación a un club                     | Link de un solo uso, vence a los 7 días                                      | Confirmada  |
+| D-34 | Asistencia simultánea                    | Concurrencia optimista: el segundo en guardar recibe aviso                   | A controlar |
+| D-30 | Quién entra a prueba                     | Marca "Viene a probar" en el alta; por defecto sí desde una clase            | A controlar |
+| D-35 | Keepalive y backup de Supabase           | GET diario a la REST API; dump semanal cifrado como artifact (90 días)       | Confirmada  |
+| D-36 | Alerta de inasistencias                  | `N` ausencias seguidas por club; aviso, la baja sigue manual                 | A controlar |
+| D-37 | Resumen del mes por WhatsApp             | Link `wa.me` con texto armado, sin número; sólo nombres y conteos            | A controlar |
+| D-38 | Carga rápida y ficha ampliada            | Rápida: nombre, apellido y teléfono del tutor; campos de la ficha, a definir | Pendiente   |
+| D-39 | Apto médico                              | Sólo se guarda el vencimiento; "tiene apto" se calcula                       | A controlar |
+| D-40 | Campanita de avisos                      | Calculada al leer, sin tabla; aptos vencidos e inasistencias                 | A controlar |
+| D-41 | Biblioteca de ejercicios                 | Fuente: repo privado del autor con JSON; lectura según ADR-05                | Confirmada  |
+| D-42 | Periodización                            | Objetivo por categoría y mes + minutos por fundamento                        | A controlar |
+| D-43 | Monetización                             | Todo gratis por ahora; cobro futuro con Mercado Pago Suscripciones           | Confirmada  |
+| D-44 | Evaluaciones periódicas de jugadores     | Roadmap, no por ahora                                                        | Confirmada  |
 
 ### 9.2 ADRs pendientes
 
-| ADR    | Pregunta                                        | Bloquea |
-| ------ | ----------------------------------------------- | ------- |
-| ADR-04 | Cómo se genera el PDF de la categoría (US-503). | US-503  |
+| ADR    | Pregunta                                                                                                                     | Bloquea         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| ADR-04 | Cómo se genera el PDF de la categoría (US-503).                                                                              | US-503          |
+| ADR-05 | La biblioteca de ejercicios: ¿la app lee el repo de GitHub en cada pedido o se sincroniza a Supabase? Y el formato del JSON. | US-801 a US-803 |
 
 ### 9.3 ADRs resueltos
 
@@ -1435,6 +1464,293 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 
 ---
 
+### Hito 7 — Herramientas del entrenador (v1.2)
+
+- **Objetivo del hito:** sacarle más provecho a los datos que ya se cargan y tener la
+  información del jugador completa, sin hacer más lenta la toma de asistencia.
+- **Épicas:** 3 · **Historias:** 7 · **Esfuerzo total estimado:** ~17 días·persona
+- **Orden respecto de los Hitos 5 y 6:** a confirmar por el autor. Ninguna historia de este
+  hito depende del Hito 6.
+
+#### Épica H7-E1: Jugador
+
+#### US-701 — Carga rápida y ficha ampliada del jugador
+
+- **Esfuerzo:** M (3 días) · **Prioridad:** Alta · **Dependencias:** US-207, US-302
+- **Objetivo Funcional:** que agregar a un chico en la cancha lleve segundos, y que el resto
+  de sus datos se complete después con calma.
+- **Narrativa:** Como entrenador, quiero agregar a un jugador desde la clase sólo con su nombre,
+  su apellido y el teléfono del tutor, y completar el resto en su ficha, para no frenar la
+  clase.
+- **Detalle técnico:**
+  - Formulario de **carga rápida** (al agregar desde la clase, US-302): nombre, apellido y
+    teléfono del tutor (opcional, misma validación que US-207). Fecha de alta = fecha de la
+    clase y "Viene a probar" marcado, sin mostrarse (D-30).
+  - **Ficha** del jugador (página que ya existe en `jugadores/[membershipId]`): todos los
+    datos, incluidos el apto médico (US-702) y los campos nuevos que defina el autor (D-38).
+  - El alta desde el plantel (US-203) sigue usando el formulario completo.
+- **Criterios de Aceptación:**
+  - AC1: desde la clase, el formulario pide sólo nombre, apellido y teléfono del tutor.
+  - AC2: el jugador agregado queda presente, con alta en la fecha de la clase y en prueba si
+    el club usa prueba.
+  - AC3: en la ficha se ven y se editan todos sus datos.
+- **Reglas de Negocio:** RN-09, RN-11; D-30, D-32, D-38.
+- **Entidades:** `players`, `category_players`.
+- **Testing Mínimo:** unitario de la validación del formulario rápido; integración del alta
+  desde la clase.
+
+> ⏳ **Pendiente** (D-38) — **Pregunta:** ¿qué datos más tiene la ficha? **Decisión:** la
+> define el autor. Lo que se agregue es un dato de un menor (Ley 25.326): guardar sólo lo
+> necesario, protegido por RLS y fuera del PDF (US-503) y del CSV (US-706) salvo que se
+> decida lo contrario.
+
+#### US-702 — Apto médico con vencimiento
+
+- **Esfuerzo:** S (2 días) · **Prioridad:** Alta · **Dependencias:** US-701
+- **Objetivo Funcional:** saber quién tiene el apto médico al día, sin guardar el documento.
+- **Narrativa:** Como entrenador, quiero marcar que un jugador tiene apto y hasta cuándo, para
+  enterarme cuando se le vence.
+- **Detalle técnico:**
+  - Migración: `players.medical_cleared_until date` (nullable; `null` = sin apto). No se
+    guarda el certificado: sólo la fecha.
+  - `src/domain/`: `hasMedicalClearance(clearedUntil, today)` → `clearedUntil >= today`.
+  - Ficha (US-701): check "Tiene apto" + fecha "Vence el". Tildar el check exige la fecha.
+    Vencido: el check aparece destildado y deshabilitado con el texto "Venció el dd/mm";
+    cargar una fecha nueva lo vuelve a habilitar (RN-13).
+  - Plantel (US-203): marca "Sin apto" en quien no lo tiene o lo tiene vencido.
+- **Criterios de Aceptación:**
+  - AC1: se puede cargar y cambiar la fecha de vencimiento.
+  - AC2: el día después del vencimiento, el check se ve destildado y bloqueado sin que nadie
+    toque nada.
+  - AC3: el plantel marca a los jugadores sin apto.
+- **Reglas de Negocio:** RN-13; D-39.
+- **Entidades:** `players`.
+- **Testing Mínimo:** unitario de `hasMedicalClearance` (sin fecha, vence hoy, vencido ayer).
+
+> ⚠️ **Esto tiene que controlarse** (D-39) — **Pregunta:** ¿se guarda el check o sólo la
+> fecha? **Decisión:** sólo la fecha; "tiene apto" se calcula. **Por qué:** si se guardaran
+> el check y la fecha, al vencer el check seguiría en `true` en la base hasta que un proceso
+> diario o el entrenador lo apagara. Calculado, nunca queda desactualizado.
+
+#### US-703 — Campanita de avisos
+
+- **Esfuerzo:** M (3 días) · **Prioridad:** Media · **Dependencias:** US-702, US-705
+- **Objetivo Funcional:** enterarse de lo que requiere atención sin entrar a cada categoría.
+- **Narrativa:** Como entrenador, quiero una campanita arriba a la derecha que me avise de los
+  aptos vencidos y de los chicos que dejaron de venir, para actuar a tiempo.
+- **Detalle técnico:**
+  - Ícono de campana en el header privado (`AppLayout`), con la cantidad de avisos.
+  - Los avisos se **calculan al leer** (D-40), no se guardan: jugadores activos con apto
+    vencido o sin apto cargado, y alertas de inasistencias (US-705), de todos los clubes del
+    entrenador.
+  - Al abrirla, una lista con cada aviso y un link a la ficha del jugador.
+- **Criterios de Aceptación:**
+  - AC1: la campana muestra la cantidad de avisos y, sin avisos, no muestra número.
+  - AC2: cargar un apto vigente hace desaparecer su aviso.
+  - AC3: sólo aparecen jugadores activos de clubes del entrenador (RLS).
+- **Reglas de Negocio:** RN-01, RN-13, RN-14; D-40.
+- **Entidades:** `players`, `category_players`, vista de inasistencias de US-705.
+- **Testing Mínimo:** integración de la consulta de avisos; aislamiento entre entrenadores.
+
+> ⚠️ **Esto tiene que controlarse** (D-40) — **Pregunta:** ¿los avisos se guardan en una
+> tabla? **Decisión:** no; se calculan cada vez. **Por qué:** no hace falta un proceso que los
+> cree ni los borre. Si más adelante se quieren marcar como leídos, ahí sí hace falta una
+> tabla. **A definir:** si también se avisa de los aptos que vencen pronto (por ejemplo, en 15
+> días) o sólo de los vencidos.
+
+#### Épica H7-E2: Clases y asistencia
+
+#### US-704 — Clases recurrentes
+
+- **Esfuerzo:** M (3 días) · **Prioridad:** Alta · **Dependencias:** US-301
+- **Objetivo Funcional:** no cargar a mano cada clase del mes.
+- **Narrativa:** Como entrenador, quiero indicar qué días entrena cada categoría y generar las
+  clases del mes con un botón, para tener el calendario armado en segundos.
+- **Detalle técnico:**
+  - Migración: `categories.training_days smallint[]` (0 = domingo … 6 = sábado), con `check`
+    de valores entre 0 y 6.
+  - Configuración de la categoría: casillas Lun … Dom.
+  - Función SQL `generate_month_sessions(category_id, month)`: recorre el mes con
+    `generate_series`, se queda con los días de entrenamiento e inserta con
+    `on conflict do nothing` (no duplica clases que ya existen). Respeta la temporada.
+  - Lista de clases (US-301): botón "Generar clases del mes". Los feriados y suspensiones se
+    borran a mano (D-08).
+- **Criterios de Aceptación:**
+  - AC1: con martes y jueves, genera todas las clases de martes y jueves del mes.
+  - AC2: generar dos veces no duplica clases.
+  - AC3: una categoría sin días de entrenamiento no muestra el botón.
+- **Reglas de Negocio:** RN-06; D-08.
+- **Entidades:** `categories`, `sessions`.
+- **Testing Mínimo:** pgTAP de `generate_month_sessions` (mes de 28, 30 y 31 días, clases ya
+  existentes, mes fuera de la temporada).
+
+> ⚠️ **Esto tiene que controlarse** (D-08) — **Pregunta:** ¿las clases se generan solas?
+> **Decisión:** se generan con un botón, mes por mes, a partir de los días de entrenamiento de
+> la categoría. **Por qué:** generar automáticamente todo el año obligaría a manejar feriados y
+> suspensiones; con un botón por mes, el entrenador revisa y borra lo que no corresponde.
+
+#### US-705 — Alerta de inasistencias consecutivas
+
+- **Esfuerzo:** M (3 días) · **Prioridad:** Alta · **Dependencias:** US-302, US-305
+- **Objetivo Funcional:** detectar a tiempo a un chico que está por dejar.
+- **Narrativa:** Como entrenador, quiero que la app me avise cuando un jugador faltó varias
+  clases seguidas, para hablar con él o su familia antes de que abandone.
+- **Detalle técnico:**
+  - Migración: `clubs.absence_alert_sessions smallint not null default 0` (0 = sin alerta;
+    `check` entre 0 y 20). Se configura junto a "Clases de prueba".
+  - Vista `player_absence_streaks` (`security_invoker = true`): por pertenencia activa, la
+    cantidad de ausencias seguidas hasta la última clase pasada. Usa **window functions**
+    (por ejemplo `count(*) filter (...) over (...)` o el patrón _gaps and islands_).
+  - Plantel (US-203): marca "Faltó N seguidas". Avisos en la campanita (US-703).
+  - Sin acción automática: la baja la sigue marcando el entrenador (RN-10).
+- **Criterios de Aceptación:**
+  - AC1: con `N` = 4, un jugador que faltó a las últimas 4 clases genera aviso; con 3, no.
+  - AC2: una presencia corta la racha.
+  - AC3: sólo cuentan las clases en las que el jugador estaba activo.
+  - AC4: con `N` = 0 no hay avisos.
+- **Reglas de Negocio:** RN-10, RN-14; D-36.
+- **Entidades:** `clubs`, `sessions`, `attendances`, `category_players`.
+- **Testing Mínimo:** pgTAP de la vista (sin clases, racha cortada, baja y vuelta, clases
+  futuras que no cuentan).
+
+> ⚠️ **Esto tiene que controlarse** (D-36) — **Pregunta:** ¿cuántas faltas seguidas disparan el
+> aviso? **Decisión:** `N` configurable por club, apagado por defecto. **Por qué:** depende de
+> cuántas veces por semana entrena cada club.
+
+#### Épica H7-E3: Compartir
+
+#### US-706 — Exportar el mes a Excel
+
+- **Esfuerzo:** S (2 días) · **Prioridad:** Media · **Dependencias:** US-303
+- **Objetivo Funcional:** llevarse la grilla del mes a una planilla (para el club o un archivo
+  propio).
+- **Narrativa:** Como entrenador, quiero descargar la grilla del mes en un archivo que abra
+  Excel, para entregarla a quien la pida.
+- **Detalle técnico:**
+  - Route Handler `GET .../categorias/[categoryId]/exportar?mes=YYYY-MM` que devuelve un CSV
+    (jugadores × clases, presentes y %), con BOM UTF-8 y separador `;` para que el Excel en
+    español lo abra bien.
+  - Usa los mismos datos que la grilla (`getMonthGrid`): no calcula nada propio.
+  - Botón "Descargar Excel" en la grilla.
+- **Criterios de Aceptación:**
+  - AC1: el archivo abre en Excel con acentos y columnas correctas.
+  - AC2: los valores coinciden con la grilla del mes.
+  - AC3: un entrenador no puede exportar una categoría ajena.
+- **Reglas de Negocio:** RN-01; D-14.
+- **Entidades:** las de US-303.
+- **Testing Mínimo:** unitario de la función que arma el CSV (acentos, comillas, `;` en
+  nombres).
+
+> ⚠️ **Esto tiene que controlarse** (D-14) — **Pregunta:** ¿CSV o `.xlsx`? **Decisión:** CSV.
+> **Por qué:** Excel lo abre sin dependencias nuevas; `.xlsx` permitiría formato (colores,
+> anchos) a cambio de sumar una librería.
+
+#### US-707 — Resumen del mes para WhatsApp
+
+- **Esfuerzo:** S (1 día) · **Prioridad:** Baja · **Dependencias:** US-303
+- **Objetivo Funcional:** avisar a las familias o al club cómo fue el mes sin escribirlo a
+  mano.
+- **Narrativa:** Como entrenador, quiero un botón que arme el resumen del mes y lo abra en
+  WhatsApp, para mandarlo al grupo de la categoría.
+- **Detalle técnico:**
+  - Botón "Compartir por WhatsApp" en la grilla: arma el texto (categoría, mes, cantidad de
+    clases y presentes por jugador) y abre `https://wa.me/?text=...` (texto con
+    `encodeURIComponent`). Sin número: el entrenador elige el chat.
+  - Sólo frontend; no guarda nada.
+- **Criterios de Aceptación:**
+  - AC1: el botón abre WhatsApp con el texto listo para enviar.
+  - AC2: el texto coincide con la grilla del mes.
+  - AC3: el texto no incluye teléfonos ni datos de la ficha.
+- **Reglas de Negocio:** D-37.
+- **Entidades:** ninguna nueva.
+- **Testing Mínimo:** unitario de la función que arma el texto.
+
+> ⚠️ **Esto tiene que controlarse** (D-37) — **Pregunta:** ¿qué datos lleva el resumen?
+> **Decisión:** sólo nombres y conteos de asistencia. **Por qué:** el mensaje sale de la app a
+> un grupo; datos de menores más allá de eso no deberían circular.
+
+---
+
+### Hito 8 — Planificación (v1.3)
+
+- **Objetivo del hito:** planificar clases con una biblioteca de ejercicios y ver, a lo largo
+  de la temporada, qué se trabajó en cada categoría.
+- **Épicas:** 1 · **Historias:** 3 · **Esfuerzo total estimado:** ~12 días·persona
+- **Bloqueado por:** ADR-05 y el formato del JSON del repo de ejercicios.
+
+#### Épica H8-E1: Biblioteca y periodización
+
+#### US-801 — Biblioteca de ejercicios
+
+- **Esfuerzo:** M (4 días) · **Prioridad:** Alta · **Dependencias:** ADR-05
+- **Objetivo Funcional:** tener a mano los ejercicios del autor, filtrables por fundamento,
+  edad y duración.
+- **Narrativa:** Como entrenador, quiero buscar ejercicios por fundamento y duración, para
+  armar la clase sin escribirlos de cero.
+- **Detalle técnico:**
+  - Fuente: un repo privado de GitHub con un JSON (D-41). La app lo lee con un token
+    _fine-grained_ de sólo lectura, guardado en una variable de entorno de Vercel **sin**
+    `NEXT_PUBLIC_` (NFR de seguridad). El token nunca se commitea ni llega al navegador.
+  - Según ADR-05: lectura en cada pedido desde el servidor (con caché), o sincronización a la
+    tabla `exercises` (por ejemplo con un workflow de GitHub Actions).
+  - Página "Ejercicios": listado con filtros y detalle.
+- **Criterios de Aceptación:**
+  - AC1: se ven los ejercicios del repo con sus datos.
+  - AC2: se filtran por fundamento y duración.
+  - AC3: el token no aparece en el código del navegador ni en el repo.
+  - AC4: si el repo no responde, la página muestra un error claro (o los datos sincronizados).
+- **Reglas de Negocio:** D-41.
+- **Entidades:** `exercises` (si se sincroniza).
+- **Testing Mínimo:** unitario de la validación del JSON (ejercicio sin nombre, duración
+  inválida).
+
+> ⏳ **Pendiente** (ADR-05) — **Pregunta:** ¿la app lee GitHub directo o se sincroniza a
+> Supabase? **Recomendación:** sincronizar. **Por qué:** se puede filtrar con SQL, relacionar
+> los ejercicios con las clases (US-802) y la app sigue andando si GitHub falla o limita
+> pedidos. El repo sigue siendo el lugar donde el autor edita los ejercicios.
+
+#### US-802 — Armar la clase con ejercicios
+
+- **Esfuerzo:** M (4 días) · **Prioridad:** Alta · **Dependencias:** US-801, US-306
+- **Objetivo Funcional:** que el plan de la clase sea una lista de ejercicios con tiempos.
+- **Narrativa:** Como entrenador, quiero elegir los ejercicios de la clase y su duración, para
+  tener el plan ordenado y saber cuánto dura.
+- **Detalle técnico:**
+  - Migración: `session_exercises (session_id, exercise_id, position, minutes)`, cascada
+    desde `sessions`, RLS con `owns_category` vía la clase.
+  - Página de la clase: agregar, quitar y ordenar ejercicios; total de minutos. El plan en
+    texto (US-306) se mantiene para notas.
+- **Criterios de Aceptación:**
+  - AC1: se agregan, ordenan y quitan ejercicios de una clase.
+  - AC2: se ve el total de minutos de la clase.
+  - AC3: otro entrenador no ve ni modifica la clase (RLS).
+- **Reglas de Negocio:** RN-01; D-31.
+- **Entidades:** `session_exercises`, `exercises`, `sessions`.
+- **Testing Mínimo:** pgTAP de RLS de `session_exercises`.
+
+#### US-803 — Periodización: objetivos del mes y minutos por fundamento
+
+- **Esfuerzo:** M (4 días) · **Prioridad:** Media · **Dependencias:** US-802
+- **Objetivo Funcional:** comparar lo planificado para la temporada con lo que se trabajó.
+- **Narrativa:** Como entrenador, quiero fijar un objetivo por mes para cada categoría y ver
+  cuántos minutos se dedicaron a cada fundamento, para saber si cumplí la planificación.
+- **Detalle técnico:**
+  - Migración: `category_month_goals (category_id, month, goal)`.
+  - Vista `category_fundamental_minutes` (`security_invoker = true`): minutos por categoría,
+    mes y fundamento, sumando `session_exercises` (`group by`, `unnest` del arreglo de
+    fundamentos).
+  - Pestaña "Planificación" de la categoría: objetivo de cada mes y tabla de minutos por
+    fundamento.
+- **Criterios de Aceptación:**
+  - AC1: se carga y edita el objetivo de cada mes.
+  - AC2: los minutos por fundamento coinciden con los ejercicios cargados en las clases.
+  - AC3: un mes sin clases con ejercicios muestra `EmptyState`.
+- **Reglas de Negocio:** D-42.
+- **Entidades:** `category_month_goals`, `session_exercises`, `exercises`.
+- **Testing Mínimo:** pgTAP de la vista (ejercicio con dos fundamentos, mes sin clases).
+
+---
+
 ## 11. Definición de "Hecho" (DoD)
 
 - [ ] Criterios de aceptación de la historia verificados.
@@ -1496,16 +1812,19 @@ Los tiempos asumen un único desarrollador sin guardia.
 
 **No es compromiso de entrega.** Ideas ordenadas por valor estimado:
 
-1. Importar planillas de Excel existentes y exportar a Excel (D-14).
-2. Sugerencia de baja por inasistencias consecutivas (D-06).
-3. Clases recurrentes según días de entrenamiento (D-08).
+1. **Suscripciones con Mercado Pago** (D-43). Idea a definir: asistencia, categorías y
+   jugadores gratis; el resto, pago. Requiere tabla de suscripciones, control de acceso en el
+   servidor y en RLS, webhooks firmados de Mercado Pago, y pasar Vercel y Supabase a planes
+   pagos (ver `docs/negocio.md`).
+2. Evaluaciones periódicas de jugadores con gráfico de evolución (D-44).
+3. Importar planillas de Excel existentes (D-14).
 4. Ausente justificado (D-09).
 5. Vista consolidada de todos los clubes del entrenador (D-20).
 6. Botón de WhatsApp al contacto del tutor (requiere normalizar el teléfono, D-32).
 7. Sugerir la categoría nueva por año de nacimiento al iniciar la temporada (D-25).
 8. Modo offline (D-15).
 9. Login con Google (D-17).
-10. Datos ampliados del jugador (varios contactos, fecha de nacimiento completa).
+10. Varios contactos por jugador.
 
 ---
 
@@ -1598,3 +1917,19 @@ El documento se revisó cuatro veces después del primer borrador. Correcciones 
   prueba (US-305) y `0011` vistas (US-401). Hito 6 conserva `0012` a `0014`.
 - Los tests unitarios viven en `tests/domain/` (no existe `tests/unit/`).
 - US-307 (Hito 3, épica nueva H3-E3): keepalive diario y backup semanal cifrado (D-35).
+
+**Iteración 9 — herramientas del entrenador, planificación y monetización (2026-12-12):**
+
+- Hito 7 (v1.2), US-701 a US-707: carga rápida y ficha ampliada (D-38, pendiente), apto
+  médico con vencimiento calculado (D-39, RN-13), campanita de avisos calculada (D-40), clases
+  recurrentes (D-08 pasa de "No" a "Sí"), alerta de inasistencias consecutivas (D-36, RN-14),
+  exportar el mes a CSV (D-14 cambia) y resumen del mes para WhatsApp (D-37).
+- Hito 8 (v1.3), US-801 a US-803: biblioteca de ejercicios desde el repo privado del autor
+  (D-41), clases armadas con ejercicios y periodización (D-42). Bloqueado por ADR-05.
+- Monetización (D-43, RN-15): todo gratis por ahora; el cobro futuro será con Mercado Pago
+  Suscripciones. Evaluaciones periódicas al roadmap (D-44). Se descarta el número de camiseta.
+- Varios entrenadores por categoría ya estaba cubierto por el Hito 6 (D-04): sin cambios.
+- Salen del roadmap: sugerencia de baja (ahora US-705), clases recurrentes (US-704) y exportar
+  a Excel (US-706).
+- Nuevas entidades `exercises`, `session_exercises` y `category_month_goals`; nuevas columnas
+  en `players`, `categories` y `clubs` (sección 4.1). Migraciones a numerar al implementar.
