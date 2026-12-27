@@ -209,7 +209,8 @@ vuelve en septiembre.
 
 ### 4.3 Vistas (agregados)
 
-Creadas en `0012_stats_views.sql` (US-401), salvo `player_seasons`, que llega con US-405.
+Creadas en `0012_stats_views.sql` (US-401), salvo `player_seasons`, de
+`0014_player_seasons.sql` (US-405).
 
 | Vista                    | Granularidad              | Contenido                                                                                           |
 | ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -218,7 +219,7 @@ Creadas en `0012_stats_views.sql` (US-401), salvo `player_seasons`, que llega co
 | `player_attendance`      | jugador × clase aplicable | 1/0 presente, para calcular % en cualquier período.                                                 |
 | `category_season_stats`  | categoría × temporada     | jugadores distintos, nuevos, abandonos, clases y asistencia del año. Alimenta el interanual (D-46). |
 | `membership_facts`       | pertenencia               | si es nueva, si está en prueba y cuándo la completó. Base de las anteriores.                        |
-| `player_seasons`         | jugador × categoría       | temporada, categoría, alta, baja, presentes, clases aplicables, %. Alimenta la trayectoria.         |
+| `player_seasons`         | pertenencia               | temporada, categoría, alta, baja, presentes y clases aplicables. Alimenta la trayectoria (D-48).    |
 
 Las vistas se crean con `security_invoker = true` para que respeten RLS.
 
@@ -385,6 +386,8 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 | D-45 | Clases que cuentan para el %             | Las pasadas; la de hoy, recién con asistencia guardada; las futuras, no      | A controlar |
 | D-46 | Interanual de una categoría              | Se compara con la del mismo nombre en el club, la temporada anterior         | A controlar |
 | D-47 | "Vino a todas"                           | Presente en todas las clases dadas del mes, con 4 o más                      | A controlar |
+| D-48 | Trayectoria: tramos en una categoría     | Una fila por pertenencia y, si hubo más de una, el total de la categoría     | Confirmada  |
+| D-49 | Listado de personas del club             | Categorías sin baja del año, o "Sin categoría"; búsqueda en la URL (`?q=`)   | Confirmada  |
 
 ### 9.2 ADRs pendientes
 
@@ -1386,7 +1389,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0014_club_members.sql
+  supabase/migrations/0015_club_members.sql
   src/data/clubs-actions.ts (actualizar)
   src/data/attendances-actions.ts (actualizar)
   tests/db/club-members.test.sql
@@ -1955,3 +1958,12 @@ El documento se revisó cuatro veces después del primer borrador. Correcciones 
 - Decisiones nuevas a controlar: D-45, D-46, D-47 y ADR-04.
 - Migraciones: `0011` fue el keepalive, `0012` las vistas y `0013` el apto médico. El Hito 6 pasa
   a `0014` en adelante.
+
+**Iteración 11 — trayectoria del jugador (2026-12-27):**
+
+- Implementada: US-405. Cierra el Hito 4, salvo el rango libre de fechas del ranking (US-403).
+- `player_seasons` tiene una fila por **pertenencia** y no por categoría, para que se vean las bajas
+  y vueltas. El total por categoría coincide con el ranking anual (AC2, D-48).
+- Los huecos se leen en las fechas de las filas; no hay una fila "Sin jugar".
+- El buscador ignora acentos: suma la extensión `unaccent` y la función `search_club_players`.
+- Migración `0014`. El Hito 6 pasa a `0015` en adelante.
