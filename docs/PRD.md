@@ -209,14 +209,16 @@ vuelve en septiembre.
 
 ### 4.3 Vistas (agregados)
 
-Todas se crean en el Hito 4 (US-401). Ninguna existe todavía.
+Creadas en `0012_stats_views.sql` (US-401), salvo `player_seasons`, que llega con US-405.
 
-| Vista                    | Granularidad              | Contenido                                                                                   |
-| ------------------------ | ------------------------- | ------------------------------------------------------------------------------------------- |
-| `category_monthly_stats` | categoría × mes           | activos (y cuántos en prueba), nuevos, % nuevos, abandonos, pruebas no continuadas, clases. |
-| `club_monthly_stats`     | club × mes                | lo mismo por club, contando **personas distintas**.                                         |
-| `player_attendance`      | jugador × clase aplicable | 1/0 presente, para calcular % en cualquier período.                                         |
-| `player_seasons`         | jugador × categoría       | temporada, categoría, alta, baja, presentes, clases aplicables, %. Alimenta la trayectoria. |
+| Vista                    | Granularidad              | Contenido                                                                                           |
+| ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| `category_monthly_stats` | categoría × mes           | activos (y cuántos en prueba), nuevos, % nuevos, abandonos, pruebas no continuadas, clases.         |
+| `club_monthly_stats`     | club × mes                | lo mismo por club, contando **personas distintas**.                                                 |
+| `player_attendance`      | jugador × clase aplicable | 1/0 presente, para calcular % en cualquier período.                                                 |
+| `category_season_stats`  | categoría × temporada     | jugadores distintos, nuevos, abandonos, clases y asistencia del año. Alimenta el interanual (D-46). |
+| `membership_facts`       | pertenencia               | si es nueva, si está en prueba y cuándo la completó. Base de las anteriores.                        |
+| `player_seasons`         | jugador × categoría       | temporada, categoría, alta, baja, presentes, clases aplicables, %. Alimenta la trayectoria.         |
 
 Las vistas se crean con `security_invoker = true` para que respeten RLS.
 
@@ -380,12 +382,14 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 | D-42 | Periodización                            | Objetivo por categoría y mes + minutos por fundamento                        | A controlar |
 | D-43 | Monetización                             | Todo gratis por ahora; cobro futuro con Mercado Pago Suscripciones           | Confirmada  |
 | D-44 | Evaluaciones periódicas de jugadores     | Roadmap, no por ahora                                                        | Confirmada  |
+| D-45 | Clases que cuentan para el %             | Las pasadas; la de hoy, recién con asistencia guardada; las futuras, no      | A controlar |
+| D-46 | Interanual de una categoría              | Se compara con la del mismo nombre en el club, la temporada anterior         | A controlar |
+| D-47 | "Vino a todas"                           | Presente en todas las clases dadas del mes, con 4 o más                      | A controlar |
 
 ### 9.2 ADRs pendientes
 
 | ADR    | Pregunta                                                                                                                     | Bloquea         |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| ADR-04 | Cómo se genera el PDF de la categoría (US-503).                                                                              | US-503          |
 | ADR-05 | La biblioteca de ejercicios: ¿la app lee el repo de GitHub en cada pedido o se sincroniza a Supabase? Y el formato del JSON. | US-801 a US-803 |
 
 ### 9.3 ADRs resueltos
@@ -399,6 +403,10 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
   crean por temporada; el jugador es una persona del club con una pertenencia por cada paso
   por una categoría; "nuevo" = primera vez en el club; "abandono" = baja marcada por el
   entrenador; quien vuelve se carga con una pertenencia nueva y no cuenta como nuevo.
+- **ADR-04 — PDF de la categoría** (US-503). **A controlar.** Hoja de estilos de impresión y
+  "Guardar como PDF" del navegador: sin dependencias ni costo en el servidor, y usa los mismos
+  componentes que la pantalla. Costo: el entrenador elige "Guardar como PDF" en la ventana de
+  impresión en vez de recibir el archivo directo.
 - **ADR-03 — Modelo de asistencia** (D-09, D-11, D-22). Confirmado por el autor el
   2026-12-09. Sólo se guardan los presentes (sin "ausente justificado"); una clase por
   categoría y por día; un cambio de fechas que deje asistencias fuera de una pertenencia o de
@@ -1050,7 +1058,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0011_stats_views.sql
+  supabase/migrations/0012_stats_views.sql
   supabase/seed.sql
   src/data/stats.ts
   tests/integration/stats.test.ts
@@ -1378,7 +1386,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0012_club_members.sql
+  supabase/migrations/0014_club_members.sql
   src/data/clubs-actions.ts (actualizar)
   src/data/attendances-actions.ts (actualizar)
   tests/db/club-members.test.sql
@@ -1412,7 +1420,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0013_club_invites.sql
+  supabase/migrations/0015_club_invites.sql
   src/data/invites.ts
   src/data/invites-actions.ts
   src/app/invitacion/[token]/page.tsx
@@ -1445,7 +1453,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 - **Archivos a crear:**
 
   ```txt
-  supabase/migrations/0014_club_member_admin.sql
+  supabase/migrations/0016_club_member_admin.sql
   src/data/members.ts
   src/data/members-actions.ts
   src/app/(app)/clubes/[clubId]/page.tsx (actualizar)
@@ -1933,3 +1941,17 @@ El documento se revisó cuatro veces después del primer borrador. Correcciones 
   a Excel (US-706).
 - Nuevas entidades `exercises`, `session_exercises` y `category_month_goals`; nuevas columnas
   en `players`, `categories` y `clubs` (sección 4.1). Migraciones a numerar al implementar.
+
+**Iteración 10 — rediseño D y estadísticas (2026-12-27):**
+
+- Diseño nuevo de todas las pantallas, documentado en `docs/diseño.md`.
+- Implementadas: US-401 (sin `player_seasons` ni `seed.sql`: los casos borde están en
+  `tests/integration/stats.test.ts`), US-402, US-403 (sin el rango libre de fechas), US-404,
+  US-503, la carga rápida de US-701 y US-702.
+- US-702: en vez de un check bloqueado, la ficha y el plantel muestran "Apto al día hasta…",
+  "Apto vencido" o "Sin apto", calculado con la fecha.
+- Se suma el interanual (D-46), que no estaba en ninguna historia, y el listado del plantel para
+  imprimir.
+- Decisiones nuevas a controlar: D-45, D-46, D-47 y ADR-04.
+- Migraciones: `0011` fue el keepalive, `0012` las vistas y `0013` el apto médico. El Hito 6 pasa
+  a `0014` en adelante.
