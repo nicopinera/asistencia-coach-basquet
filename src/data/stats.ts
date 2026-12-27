@@ -1,9 +1,10 @@
 import { monthRange } from "@/domain/months";
 import { addDays } from "@/domain/players";
 import type { RankingRow } from "@/domain/stats";
+import type { PlayerSeason } from "@/domain/trajectory";
 import { createClient } from "@/lib/supabase/server";
 
-// Lecturas de las vistas de 0012_stats_views. Sin "use server" a propósito. RLS oculta lo ajeno.
+// Lecturas de las vistas de 0012_stats_views y 0014_player_seasons. Sin "use server" a propósito. RLS oculta lo ajeno.
 
 export type CategoryMonth = {
   category_id: string;
@@ -127,4 +128,22 @@ export function getMonthRanking(categoryId: string, month: string) {
 
 export function getSeasonRanking(categoryId: string, seasonYear: number) {
   return ranking(categoryId, `${seasonYear}-01-01`, `${seasonYear}-12-31`);
+}
+
+/** US-405: las pertenencias del jugador en el club, de la más vieja a la más nueva. */
+export async function getPlayerTrajectory(
+  playerId: string,
+): Promise<PlayerSeason[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("player_seasons")
+    .select(
+      "id, category_id, category_name, season_year, joined_on, left_on, present, applicable",
+    )
+    .eq("player_id", playerId)
+    .order("joined_on")
+    // Desempate: en dos categorías a la vez, siempre el mismo orden.
+    .order("category_name");
+  if (error) throw error;
+  return data;
 }

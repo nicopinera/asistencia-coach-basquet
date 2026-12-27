@@ -1,14 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { getClubPlayer, searchClubPlayers } from "@/data/players";
 import {
   getCategoryMonths,
   getCategorySeasons,
   getClubMonths,
   getMonthByCategory,
   getMonthRanking,
+  getPlayerTrajectory,
   getSeasonRanking,
 } from "@/data/stats";
 import { todayInArgentina } from "@/domain/season";
+import { withCategoryTotals } from "@/domain/trajectory";
 import { localSupabase, signedInCoach } from "./helpers";
 
 // US-401: las vistas contra las definiciones de la sección 2.1 del PRD, con la API real de
@@ -27,6 +30,7 @@ describe("US-401: vistas de estadísticas", () => {
   let u13: string;
   let u15: string;
   let future: string;
+  let ids: Record<"alvarez" | "viejo" | "vuelve" | "doble" | "lejano", string>;
 
   async function insertId(table: string, row: Record<string, unknown>) {
     const { data, error } = await coachA
@@ -102,6 +106,7 @@ describe("US-401: vistas de estadísticas", () => {
     u15 = await category("U15", 2026);
     future = await category("U13", 2099);
 
+    const alvarez = await player(u13Last, "Álvarez", "2025-03-01"); // no siguió en 2026
     const viejo = await player(u13Last, "Viejo", "2025-03-01"); // cambia de temporada
     await join(u13, viejo, "2026-03-01");
     const nueva = await player(u13, "Nueva", "2026-03-01");
@@ -131,7 +136,7 @@ describe("US-401: vistas de estadísticas", () => {
 
     const lejano = await player(future, "Lejano", "2099-01-01");
     await session(future, "2099-03-01", []);
-    void lejano;
+    ids = { alvarez, viejo, vuelve, doble, lejano };
   }, 60_000);
 
   afterAll(async () => {
@@ -284,6 +289,96 @@ describe("US-401: vistas de estadísticas", () => {
     });
   });
 
+  test("US-405 AC1: cambió de temporada; sin clases da 0 y no una falta", async () => {
+    auth.client = coachA;
+    const trajectory = await getPlayerTrajectory(ids.viejo);
+
+    expect(
+      trajectory.map((s) => [
+        s.category_name,
+        s.season_year,
+        s.joined_on,
+        s.present,
+        s.applicable,
+      ]),
+    ).toEqual([
+      ["U13", 2025, "2025-03-01", 0, 0],
+      ["U13", 2026, "2026-03-01", 5, 5],
+    ]);
+  });
+
+  test("US-405 AC2: quien dejó y volvió tiene dos tramos que suman lo del ranking", async () => {
+    auth.client = coachA;
+    const trajectory = await getPlayerTrajectory(ids.vuelve);
+
+    expect(
+      trajectory.map((s) => [s.joined_on, s.left_on, s.present, s.applicable]),
+    ).toEqual([
+      ["2026-03-01", "2026-03-10", 1, 2],
+      ["2026-04-05", null, 0, 1],
+    ]);
+    const ranking = await getSeasonRanking(u13, 2026);
+    const row = ranking.find((r) => r.player_id === ids.vuelve);
+    expect(withCategoryTotals(trajectory)[1].total).toEqual({
+      present: row?.present,
+      applicable: row?.applicable,
+    });
+  });
+
+  test("US-405: en dos categorías a la vez, cada una con sus clases", async () => {
+    auth.client = coachA;
+    const trajectory = await getPlayerTrajectory(ids.doble);
+
+    expect(
+      trajectory.map((s) => [s.category_name, s.present, s.applicable]),
+    ).toEqual([
+      ["U13", 2, 5],
+      ["U15", 1, 1],
+    ]);
+  });
+
+  test("US-405: el buscador ignora acentos y mayúsculas, y dice la categoría actual", async () => {
+    auth.client = coachA;
+    const search = async (text: string) =>
+      (await searchClubPlayers(clubId, 2026, text)).map((p) => [
+        p.last_name,
+        p.categories,
+      ]);
+
+    expect(await search(" ALVAREZ ")).toEqual([["Álvarez", []]]);
+    expect(await search("dob")).toEqual([["Doble", ["U13", "U15"]]]);
+    // La baja de la prueba lo deja sin categoría; quien volvió la tiene.
+    expect(await search("prueba")).toEqual([["Prueba", []]]);
+    expect(await search("vuelve")).toEqual([["Vuelve", ["U13"]]]);
+    // "%" es un carácter más, no un comodín.
+    expect(await search("%")).toEqual([]);
+    // Sin texto, todos por apellido: "Álvarez" va con la A.
+    expect((await search("")).map(([lastName]) => lastName)).toEqual([
+      "Álvarez",
+      "Confirma",
+      "Doble",
+      "Lejano",
+      "Nueva",
+      "Prueba",
+      "Tarde",
+      "Viejo",
+      "Vuelve",
+    ]);
+  });
+
+  test("US-405: la persona se busca dentro de su club", async () => {
+    auth.client = coachA;
+    const otherClub = await insertId("clubs", { name: "Otro club" });
+
+    expect(await getClubPlayer(clubId, ids.viejo)).toMatchObject({
+      last_name: "Viejo",
+    });
+    expect(await getClubPlayer(otherClub, ids.viejo)).toBeNull();
+    expect(await getClubPlayer(clubId, "hola")).toBeNull();
+
+    await coachA.from("clubs").delete().eq("id", otherClub);
+  });
+
   test("AC3: otro entrenador no ve nada a través de las vistas ni del ranking", async () => {
     auth.client = coachB;
 
@@ -292,6 +387,9 @@ describe("US-401: vistas de estadísticas", () => {
     expect(await getMonthByCategory("2026-03")).toEqual({});
     expect(await getCategorySeasons(clubId, "U13", 2026)).toEqual([]);
     expect(await getMonthRanking(u13, "2026-03")).toEqual([]);
+    expect(await getPlayerTrajectory(ids.viejo)).toEqual([]);
+    expect(await searchClubPlayers(clubId, 2026, "")).toEqual([]);
+    expect(await getClubPlayer(clubId, ids.viejo)).toBeNull();
     const { data } = await coachB.from("player_attendance").select("player_id");
     expect(data).toEqual([]);
   });
