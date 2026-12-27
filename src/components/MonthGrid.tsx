@@ -110,15 +110,15 @@ export function MonthGrid({
             const value = percent(stat?.present ?? 0, stat?.applicable ?? 0);
             return (
               <tr key={row.player.id}>
-                <th
-                  scope="row"
-                  className={`${firstColumn} h-11 py-1 font-normal`}
-                >
+                <th scope="row" className={`${firstColumn} h-11 font-normal`}>
                   <span className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                      <span>
+                      <Link
+                        href={`/clubes/${clubId}/jugadores/${row.player.id}`}
+                        className="flex min-h-11 items-center"
+                      >
                         {row.player.last_name}, {row.player.first_name}
-                      </span>
+                      </Link>
                       {/* AC2: entró al club este mes (RN-09) / se dio de baja este mes. */}
                       {row.isNew && <Tag>Nuevo</Tag>}
                       {row.hasLeft && <Tag tone="neutral">Baja</Tag>}
