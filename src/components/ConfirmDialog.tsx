@@ -46,13 +46,13 @@ export function ConfirmDialog({
         ref={dialogRef}
         onClose={() => setTyped("")}
         aria-labelledby={`${id}-title`}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-surface p-6 text-foreground shadow-xl backdrop:bg-stone-900/50"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-6 text-foreground shadow-xl backdrop:bg-foreground/45"
       >
         <div className="flex flex-col gap-4">
           <h2 id={`${id}-title`} className="text-2xl">
             {title}
           </h2>
-          <p className="text-stone-700">{description}</p>
+          <p className="text-muted">{description}</p>
 
           {confirmText !== undefined && (
             <div className="flex flex-col gap-1.5">
@@ -64,7 +64,7 @@ export function ConfirmDialog({
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 autoComplete="off"
-                className="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-base"
+                className="min-h-12 w-full rounded-[9px] border-[1.5px] border-line-strong bg-surface px-3 text-[17px]"
               />
             </div>
           )}

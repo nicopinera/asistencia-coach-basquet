@@ -16,14 +16,14 @@ export function Input({
 }: InputProps) {
   const hintId = hint ? `${id}-hint` : undefined;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-medium">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-[15px] font-semibold">
         {label}
       </label>
       <input
         id={id}
         aria-describedby={hintId}
-        className={`min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-base ${className}`}
+        className={`min-h-12 w-full rounded-[9px] border-[1.5px] border-line-strong bg-surface px-3 text-[17px] ${className}`}
         {...rest}
       />
       {hint && (

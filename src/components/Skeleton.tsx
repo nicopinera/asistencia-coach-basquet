@@ -8,7 +8,7 @@ export function SkeletonBlock({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-md bg-line motion-reduce:animate-none ${className}`}
+      className={`animate-pulse rounded-md bg-track motion-reduce:animate-none ${className}`}
     />
   );
 }
@@ -36,11 +36,11 @@ export function LoadingRegion({
 /** Lista de tarjetas como LinkList: nombre y detalle. */
 export function CardListSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col">
       {Array.from({ length: count }, (_, i) => (
         <li
           key={i}
-          className="flex min-h-11 flex-col justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-3"
+          className="flex min-h-11 flex-col justify-center gap-2 border-b border-line py-3"
         >
           <SkeletonBlock className="h-4 w-40" />
           <SkeletonBlock className="h-3 w-56 max-w-full" />

@@ -48,3 +48,33 @@ export function parseMonth(
   }
   return defaultDateInSeason(seasonYear, today).slice(0, 7);
 }
+
+/** "2026-03" → "marzo 2026". UTC en los dos lados: así el 1° no se corre al mes anterior. */
+export function monthLabel(month: string): string {
+  return `${monthName(month)} ${month.slice(0, 4)}`;
+}
+
+/** "2026-03" → "marzo" (o "mar" con "short"). */
+export function monthName(
+  month: string,
+  style: "long" | "short" = "long",
+): string {
+  return new Intl.DateTimeFormat("es-AR", { month: style, timeZone: "UTC" })
+    .format(new Date(`${month}-01T00:00:00Z`))
+    .replace(".", "");
+}
+
+/** "2026-11-26" → "jueves" (o "jue" con "short"). */
+export function weekday(
+  isoDate: string,
+  style: "long" | "short" = "long",
+): string {
+  return new Intl.DateTimeFormat("es-AR", { weekday: style, timeZone: "UTC" })
+    .format(new Date(`${isoDate}T00:00:00Z`))
+    .replace(".", "");
+}
+
+/** "2026-11-26" → 26. */
+export function dayOfMonth(isoDate: string): number {
+  return Number(isoDate.slice(8, 10));
+}

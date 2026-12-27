@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MonthGrid } from "@/components/MonthGrid";
 import { buildMonthGrid } from "@/domain/grid";
+import type { RankingRow } from "@/domain/stats";
 
 afterEach(cleanup);
 
@@ -31,8 +32,29 @@ const grid = buildMonthGrid({
   firstClubJoinedOn: { "p-1": "2026-03-01", "p-2": "2025-01-10" },
 });
 
-function renderGrid() {
-  return render(<MonthGrid grid={grid} clubId="c-1" categoryId="cat-1" />);
+const stat = (
+  player_id: string,
+  present: number,
+  applicable: number,
+): RankingRow => ({
+  player_id,
+  first_name: "",
+  last_name: "",
+  has_left: false,
+  present,
+  applicable,
+});
+
+function renderGrid(today = "2026-03-31") {
+  return render(
+    <MonthGrid
+      grid={grid}
+      ranking={[stat("p-1", 1, 2), stat("p-2", 1, 1)]}
+      today={today}
+      clubId="c-1"
+      categoryId="cat-1"
+    />,
+  );
 }
 
 describe("MonthGrid", () => {
@@ -45,7 +67,7 @@ describe("MonthGrid", () => {
     expect(link.getAttribute("href")).toBe(
       "/clubes/c-1/categorias/cat-1/clases/s-14",
     );
-    expect(link.textContent).toBe("14");
+    expect(link.textContent).toBe("sáb14");
     expect(
       screen
         .getByRole("link", { name: "Tomar asistencia del 21/03/2026" })
@@ -58,11 +80,11 @@ describe("MonthGrid", () => {
 
     const ana = screen.getByRole("row", { name: /Álvarez, Ana/ });
     const anaCells = within(ana).getAllByRole("cell");
-    // Celdas: clase 14, clase 21, presentes.
+    // Celdas: clase 14, clase 21, asistencia.
     expect(anaCells.map((cell) => cell.textContent)).toEqual([
-      "✓presente",
-      "–ausente",
-      "1",
+      "presente",
+      "ausente",
+      "50%1 de 2",
     ]);
     expect(within(ana).getByText("Nuevo")).toBeTruthy();
     expect(within(ana).queryByText("Baja")).toBeNull();
@@ -71,15 +93,15 @@ describe("MonthGrid", () => {
     const brunoCells = within(bruno).getAllByRole("cell");
     // El 21 ya estaba de baja: celda vacía.
     expect(brunoCells.map((cell) => cell.textContent)).toEqual([
-      "✓presente",
+      "presente",
       "",
-      "1",
+      "100%1 de 1",
     ]);
     expect(within(bruno).getByText("Baja")).toBeTruthy();
     expect(within(bruno).queryByText("Nuevo")).toBeNull();
   });
 
-  test("US-305 AC3: una presencia de prueba se ve como P y cuenta como presente", () => {
+  test("US-305 AC3: una presencia de prueba se distingue y cuenta como presente", () => {
     render(
       <MonthGrid
         grid={buildMonthGrid({
@@ -102,6 +124,8 @@ describe("MonthGrid", () => {
           firstClubJoinedOn: { "p-1": "2026-03-01" },
           trialSessionIds: { "p-1": ["s-14"] },
         })}
+        ranking={[stat("p-1", 2, 2)]}
+        today="2026-03-31"
         clubId="c-1"
         categoryId="cat-1"
       />,
@@ -112,6 +136,19 @@ describe("MonthGrid", () => {
       within(ana)
         .getAllByRole("cell")
         .map((c) => c.textContent),
-    ).toEqual(["Ppresente (clase de prueba)", "✓presente", "2"]);
+    ).toEqual(["presente (clase de prueba)", "presente", "100%2 de 2"]);
+  });
+
+  test("D-45: en una clase que todavía no fue no hay ausentes ni total", () => {
+    renderGrid("2026-03-14");
+
+    const ana = screen.getByRole("row", { name: /Álvarez, Ana/ });
+    expect(within(ana).getAllByRole("cell")[1].textContent).toBe("");
+    const totals = screen.getByRole("row", { name: /^Presentes/ });
+    expect(
+      within(totals)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2", "", ""]);
   });
 });

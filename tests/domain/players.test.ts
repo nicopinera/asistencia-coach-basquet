@@ -2,8 +2,10 @@ import { describe, expect, test } from "vitest";
 import {
   addDays,
   formatDate,
+  hasMedicalClearance,
   isActiveOn,
   isSameName,
+  medicalStatus,
   parseGuardianPhone,
   phoneHref,
   isValidIsoDate,
@@ -71,6 +73,7 @@ const valid: PlayerFields = {
   joinedOn: "2026-03-02",
   guardianName: "",
   guardianPhone: "",
+  medicalClearedUntil: "",
   startedOnTrial: false,
 };
 
@@ -124,6 +127,7 @@ describe("parsePlayerInput", () => {
         joinedOn: "2026-03-02",
         guardianName: null,
         guardianPhone: null,
+        medicalClearedUntil: null,
         startedOnTrial: false,
       },
     });
@@ -284,5 +288,45 @@ describe("contacto del tutor (US-207)", () => {
 
   test("AC3: el link para llamar no tiene espacios ni símbolos (salvo +)", () => {
     expect(phoneHref("+54 (11) 5555-1234")).toBe("tel:+541155551234");
+  });
+});
+
+describe("apto médico (US-702)", () => {
+  test("RN-13: vale hasta el día del vencimiento inclusive; sin fecha, no hay apto", () => {
+    expect(hasMedicalClearance("2026-11-26", "2026-11-26")).toBe(true);
+    expect(hasMedicalClearance("2026-11-25", "2026-11-26")).toBe(false);
+    expect(hasMedicalClearance(null, "2026-11-26")).toBe(false);
+  });
+
+  test("dice si está al día, vencido o sin cargar", () => {
+    expect(medicalStatus("2027-03-10", "2026-11-26")).toEqual({
+      ok: true,
+      label: "Apto al día hasta el 10/03/2027",
+    });
+    expect(medicalStatus("2026-11-15", "2026-11-26")).toEqual({
+      ok: false,
+      label: "Apto vencido el 15/11/2026",
+    });
+    expect(medicalStatus(null, "2026-11-26")).toEqual({
+      ok: false,
+      label: "Sin apto",
+    });
+  });
+
+  test("una fecha que no existe se rechaza; vacía se guarda como null", () => {
+    expect(
+      parsePlayerInput(
+        { ...valid, medicalClearedUntil: "2027-02-30" },
+        2026,
+        2026,
+      ),
+    ).toEqual({ ok: false, error: "El vencimiento del apto no es válido." });
+    expect(
+      parsePlayerInput(
+        { ...valid, medicalClearedUntil: "2027-03-10" },
+        2026,
+        2026,
+      ),
+    ).toMatchObject({ ok: true, value: { medicalClearedUntil: "2027-03-10" } });
   });
 });

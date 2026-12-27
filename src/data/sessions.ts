@@ -46,3 +46,24 @@ export const getSession = cache(async function getSession(
   if (error) throw error;
   return data;
 });
+
+export type TodaySession = {
+  id: string;
+  category: { id: string; name: string; club: { id: string; name: string } };
+};
+
+/** Las clases de ese día en todos los clubes del entrenador (panel "Hoy"). */
+export async function listSessionsOn(date: string): Promise<TodaySession[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sessions")
+    .select("id, category:categories(id, name, club:clubs(id, name))")
+    .eq("held_on", date);
+  if (error) throw error;
+  // shortcut: cast a mano del embed (supabase-js lo tipa como lista; es un objeto).
+  return (data as unknown as TodaySession[]).sort(
+    (a, b) =>
+      a.category.club.name.localeCompare(b.category.club.name, "es") ||
+      a.category.name.localeCompare(b.category.name, "es"),
+  );
+}

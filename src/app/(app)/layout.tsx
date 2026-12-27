@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Button } from "@/components/Button";
 import { Logo } from "@/components/Logo";
 import { signOut } from "@/data/auth";
 import { getCurrentUserEmail } from "@/data/user";
@@ -10,7 +9,7 @@ async function UserEmail() {
   const email = await getCurrentUserEmail();
   return (
     <span
-      className="min-w-0 truncate text-sm text-stone-300"
+      className="min-w-0 truncate text-sm text-muted max-sm:hidden"
       title={email ?? ""}
     >
       {email}
@@ -23,32 +22,35 @@ async function UserEmail() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <header className="flex items-center gap-3 bg-foreground px-4 py-3 text-background sm:px-8">
-        <Link
-          href="/clubes"
-          className="flex shrink-0 items-center gap-2 font-display text-xl font-bold uppercase tracking-wide text-background no-underline"
-        >
-          <Logo />
-          <span>
+      {/* print:hidden: los reportes se imprimen sin la barra de la app. */}
+      <header className="border-b border-line print:hidden">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-4 px-5 py-1.5">
+          <Link
+            href="/clubes"
+            className="flex min-h-11 shrink-0 items-center gap-2 text-[17px] font-bold text-foreground no-underline"
+          >
+            <Logo />
             Asistencia
-            <span className="hidden sm:inline"> a Entrenamientos</span>
-          </span>
-        </Link>
-        <div className="ml-auto flex min-w-0 items-center gap-3">
-          <Link href="/guia" className="shrink-0 text-sm text-background">
-            Guía
           </Link>
-          <Suspense>
-            <UserEmail />
-          </Suspense>
-          <form action={signOut} className="shrink-0">
-            <Button type="submit" variant="onDark">
-              Cerrar sesión
-            </Button>
-          </form>
+          <div className="ml-auto flex min-w-0 items-center gap-4 text-sm">
+            <Suspense>
+              <UserEmail />
+            </Suspense>
+            <Link href="/guia" className="flex min-h-11 items-center">
+              Guía
+            </Link>
+            <form action={signOut} className="shrink-0">
+              <button
+                type="submit"
+                className="min-h-11 cursor-pointer font-semibold"
+              >
+                Cerrar sesión
+              </button>
+            </form>
+          </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-5 py-6 sm:py-8 print:max-w-none print:gap-0 print:p-0">
         {children}
       </main>
     </>

@@ -47,7 +47,7 @@ export default function RegistroPage() {
         {state.error && (
           <p
             role="alert"
-            className="rounded-lg bg-red-100 px-3 py-2 text-red-800"
+            className="rounded-[9px] bg-warning-tint px-3 py-2 font-semibold text-danger"
           >
             {state.error}
           </p>

@@ -29,15 +29,27 @@ const STEPS = [
   },
   {
     title: "Tomá asistencia",
-    text: "Tocá la clase y marcá a los que vinieron (los demás quedan ausentes). Si vino un chico nuevo, agregalo ahí mismo con “Agregar un jugador que vino hoy”: aparece marcado presente. Al terminar, tocá Guardar.",
+    text: "Al abrir la app, “Hoy” te muestra las clases del día: tocá Tomar asistencia y marcá a los que vinieron (los demás quedan ausentes). Los cuadraditos son sus clases anteriores del mes: lleno si vino, vacío si faltó. Si vino un chico nuevo, usá “Agregar jugador”: con nombre y apellido alcanza, y el resto se completa después en su ficha. Al terminar, tocá Guardar.",
   },
   {
-    title: "Revisá el mes en la grilla",
-    text: "Al entrar a la categoría ves la grilla del mes: un renglón por jugador y una columna por clase, con ✓ si vino y – si faltó, y cuántas veces vino en el mes. “Nuevo” marca a quien entró al club ese mes y “Baja” a quien dejó. Cambiá de mes con las flechas y tocá el día de una clase para corregir su asistencia.",
+    title: "Revisá el mes",
+    text: "Al entrar a la categoría ves el mes: el porcentaje de asistencia, quiénes vinieron a todas y quiénes menos, y la tabla clase por clase (cuadrado lleno si vino, raya si faltó). “Nuevo” marca a quien entró al club ese mes y “Baja” a quien dejó. Cambiá de mes con las flechas y tocá el día de una clase para corregir su asistencia.",
+  },
+  {
+    title: "Mirá las estadísticas",
+    text: "En la pestaña Estadísticas elegí Mes, Año o Interanual. El interanual compara la categoría con la del mismo nombre del año anterior, así que conviene no cambiarle el nombre de un año a otro.",
+  },
+  {
+    title: "Guardá o imprimí un PDF",
+    text: "“Descargar PDF” (en el mes y en las estadísticas) y “Descargar listado” (en Jugadores) arman la hoja. Tocá Guardar como PDF y, en la ventana de impresión, elegí “Guardar como PDF” como destino. El listado trae casilleros para marcar a mano.",
+  },
+  {
+    title: "Controlá los aptos médicos",
+    text: "En la ficha del jugador cargá la fecha de vencimiento. Cuando se vence, el plantel lo marca solo; con el filtro “Sin apto” ves a quiénes pedírselo.",
   },
   {
     title: "Si vienen chicos a probar",
-    text: "En la página del club, en “Clases de prueba”, poné a cuántas clases tiene que venir un chico para dejar de estar a prueba (0 = el club no usa prueba) y tocá Guardar clases de prueba. Al agregar un jugador, marcá “Viene a probar” (desde una clase ya viene marcada). Cuentan las clases a las que vino, en cualquier categoría del club; las faltas no suman. Mientras tanto ves “En prueba · 2 de 3” en el plantel y en la asistencia, y sus clases de prueba con una P en la grilla. Al llegar al número queda confirmado. Si deja durante la prueba, dalo de baja igual: no cuenta como abandono.",
+    text: "En la página del club, en “Clases de prueba”, poné a cuántas clases tiene que venir un chico para dejar de estar a prueba (0 = el club no usa prueba) y tocá Guardar clases de prueba. Al agregar un jugador, marcá “Viene a probar” (desde una clase ya viene marcada). Cuentan las clases a las que vino, en cualquier categoría del club; las faltas no suman. Mientras tanto ves “En prueba · 2 de 3” en el plantel y en la asistencia, y sus clases de prueba con un cuadrado vacío en el mes. Al llegar al número queda confirmado. Si deja durante la prueba, dalo de baja igual: no cuenta como abandono.",
   },
   {
     title: "Si un jugador deja",
@@ -52,18 +64,16 @@ const STEPS = [
 export default function GuiaPage() {
   return (
     <>
-      <div className="bg-foreground px-6 pb-6 pt-12 text-background">
+      <div className="bg-accent px-6 pb-6 pt-10 text-white">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
           <Link
             href="/"
-            className="flex items-center gap-2 font-display text-xl font-bold uppercase tracking-wide text-background no-underline"
+            className="flex items-center gap-2 self-start text-lg font-bold text-white no-underline"
           >
             <Logo />
             Asistencia a Entrenamientos
           </Link>
-          <h1 className="font-display text-4xl font-bold uppercase leading-none tracking-wide">
-            Guía de uso
-          </h1>
+          <h1 className="text-4xl">Guía de uso</h1>
         </div>
       </div>
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8">
@@ -74,11 +84,11 @@ export default function GuiaPage() {
           {STEPS.map((step, index) => (
             <li
               key={step.title}
-              className="flex gap-4 rounded-lg border border-line bg-surface p-4"
+              className="flex gap-4 border-t border-line pt-4"
             >
               <span
                 aria-hidden="true"
-                className="font-display text-3xl font-bold leading-none text-accent"
+                className="w-8 shrink-0 text-3xl font-semibold leading-none text-accent"
               >
                 {index + 1}
               </span>

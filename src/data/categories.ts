@@ -42,3 +42,17 @@ export const getCategory = cache(async function getCategory(
   if (error) throw error;
   return data;
 });
+
+/** Las categorías de una temporada en todos los clubes del entrenador. */
+export async function listSeasonCategories(
+  seasonYear: number,
+): Promise<Category[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("categories")
+    .select(COLUMNS)
+    .eq("season_year", seasonYear)
+    .order("name");
+  if (error) throw error;
+  return data;
+}

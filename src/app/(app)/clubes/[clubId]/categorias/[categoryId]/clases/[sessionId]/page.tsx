@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AddPlayerSheet } from "@/components/AddPlayerSheet";
 import { AttendanceList } from "@/components/AttendanceList";
 import { DateForm } from "@/components/DateForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { EmptyState } from "@/components/EmptyState";
-import { PlayerForm } from "@/components/PlayerForm";
+import { Icon } from "@/components/Icons";
 import { SessionPlanForm } from "@/components/SessionPlanForm";
 import {
   CardListSkeleton,
   LoadingRegion,
   SkeletonBlock,
 } from "@/components/Skeleton";
-import { getSessionAttendance } from "@/data/attendances";
+import { getMonthGrid, getSessionAttendance } from "@/data/attendances";
 import { saveSessionAttendance } from "@/data/attendances-actions";
 import { getCategory } from "@/data/categories";
 import { createPlayer } from "@/data/players-actions";
@@ -22,10 +23,37 @@ import {
   updateSessionDate,
   updateSessionPlan,
 } from "@/data/sessions-actions";
+import { historyBefore, type GridSession } from "@/domain/grid";
+import { dayOfMonth, monthName, weekday } from "@/domain/months";
 import { formatDate } from "@/domain/players";
+import { todayInArgentina } from "@/domain/season";
 
 type Props =
   PageProps<"/clubes/[clubId]/categorias/[categoryId]/clases/[sessionId]">;
+
+// Flecha a la clase de al lado; sin clase queda el hueco, para que el título no se mueva.
+function SessionArrow({
+  icon,
+  label,
+  basePath,
+  session,
+}: {
+  icon: "left" | "right";
+  label: string;
+  basePath: string;
+  session: GridSession | undefined;
+}) {
+  if (!session) return <span className="size-11 shrink-0" />;
+  return (
+    <Link
+      href={`${basePath}/clases/${session.id}`}
+      aria-label={`${label}, ${formatDate(session.held_on)}`}
+      className="flex size-11 shrink-0 items-center justify-center text-foreground"
+    >
+      <Icon name={icon} />
+    </Link>
+  );
+}
 
 // Lee la URL y la base (datos del request): va dentro de <Suspense>.
 async function SessionAttendance({ params }: Pick<Props, "params">) {
@@ -40,15 +68,54 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
   if (!session || session.category_id !== categoryId) notFound();
   if (!category || category.club_id !== clubId) notFound();
 
-  const rows = await getSessionAttendance(session);
+  const month = session.held_on.slice(0, 7);
+  const [rows, grid] = await Promise.all([
+    getSessionAttendance(session),
+    getMonthGrid(category.id, month),
+  ]);
   const date = formatDate(session.held_on);
-  const sessionsHref = `/clubes/${clubId}/categorias/${categoryId}/clases?mes=${session.held_on.slice(0, 7)}`;
+  const basePath = `/clubes/${clubId}/categorias/${categoryId}`;
+  const monthHref = `${basePath}?mes=${month}`;
+  const index = grid.sessions.findIndex((s) => s.id === session.id);
+  const day = `${weekday(session.held_on, "short")} ${dayOfMonth(session.held_on)}`;
+  const addPlayer = (
+    <AddPlayerSheet
+      action={createPlayer.bind(null, category.id)}
+      heldOn={session.held_on}
+    />
+  );
 
   return (
     <>
-      <section className="flex flex-col gap-4">
-        <Link href={sessionsHref}>← Volver a las clases</Link>
-        <h2 className="text-2xl">Clase del {date}</h2>
+      <section className="mx-auto flex w-full max-w-xl flex-col gap-3">
+        <header className="-ml-3 flex items-center gap-1">
+          <SessionArrow
+            icon="left"
+            label="Clase anterior"
+            basePath={basePath}
+            session={grid.sessions[index - 1]}
+          />
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold first-letter:uppercase">
+              {weekday(session.held_on)} {dayOfMonth(session.held_on)}
+            </h1>
+            <p className="truncate text-sm text-muted">
+              {category.name} · {monthName(month)}
+            </p>
+          </div>
+          <SessionArrow
+            icon="right"
+            label="Clase siguiente"
+            basePath={basePath}
+            session={grid.sessions[index + 1]}
+          />
+          <Link
+            href={monthHref}
+            className="ml-auto flex min-h-11 items-center whitespace-nowrap font-semibold"
+          >
+            Ver mes
+          </Link>
+        </header>
         {/* US-306: arriba de la asistencia, para leerlo en la cancha. */}
         <SessionPlanForm
           action={updateSessionPlan.bind(null, category.id, session.id)}
@@ -57,46 +124,30 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
         {rows.length === 0 ? (
           <EmptyState
             title="No hay jugadores en la categoría ese día"
-            description="Agregá al primero con el formulario de abajo."
-          />
+            description="Agregá al primero para tomar asistencia."
+          >
+            {addPlayer}
+          </EmptyState>
         ) : (
+          // key: al pasar a otra clase con las flechas, los toques sin guardar no se arrastran.
           <AttendanceList
+            key={session.id}
             rows={rows}
             action={saveSessionAttendance.bind(null, session.id)}
+            history={historyBefore(grid, session.id)}
+            newPlayerIds={grid.rows
+              .filter((row) => row.isNew)
+              .map((row) => row.player.id)}
+            dayLabel={session.held_on === todayInArgentina() ? "Hoy" : day}
+            monthHref={monthHref}
+            addPlayer={addPlayer}
           />
         )}
       </section>
 
-      {/* AC4: el chico nuevo que vino a esta clase. Al agregarlo aparece arriba, presente;
-          queda guardado con el botón Guardar. */}
-      <details className="rounded-lg border border-line-strong bg-surface p-4">
-        <summary className="cursor-pointer font-semibold">
-          Agregar un jugador que vino hoy
-        </summary>
-        <div className="mt-4">
-          <PlayerForm
-            action={createPlayer.bind(null, category.id)}
-            seasonYear={category.season_year}
-            defaults={{
-              firstName: "",
-              lastName: "",
-              birthYear: "",
-              guardianName: "",
-              guardianPhone: "",
-              joinedOn: session.held_on,
-              // D-30: el chico que llega a una clase suele venir a probar.
-              startedOnTrial: true,
-            }}
-            submitLabel="Agregar jugador"
-            pendingLabel="Agregando…"
-            showTrial
-          />
-        </div>
-      </details>
-
       {/* US-301 AC3: se usa poco; plegado para no tapar la lista. */}
-      <details className="rounded-lg border border-line-strong bg-surface p-4">
-        <summary className="cursor-pointer font-semibold">
+      <details className="mx-auto w-full max-w-xl border-t border-line pt-3">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">
           Cambiar fecha o eliminar la clase
         </summary>
         <div className="mt-4 flex flex-col gap-4">
@@ -127,7 +178,7 @@ async function SessionAttendance({ params }: Pick<Props, "params">) {
 // Forma de la toma de asistencia (volver, título, plan y lista) mientras llegan los datos.
 function SessionAttendanceSkeleton() {
   return (
-    <LoadingRegion className="flex flex-col gap-4">
+    <LoadingRegion className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <SkeletonBlock className="h-5 w-40" />
       <SkeletonBlock className="h-8 w-56 max-w-full" />
       <SkeletonBlock className="h-24 w-full rounded-lg" />

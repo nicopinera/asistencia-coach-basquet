@@ -77,6 +77,7 @@ const fields = {
   joined_on: "2026-03-02",
   guardian_name: "Mamá – Laura",
   guardian_phone: "11 5555-1234",
+  medical_cleared_until: "2027-03-10",
 };
 const values = {
   firstName: "Juan",
@@ -85,6 +86,7 @@ const values = {
   joinedOn: "2026-03-02",
   guardianName: "Mamá – Laura",
   guardianPhone: "11 5555-1234",
+  medicalClearedUntil: "2027-03-10",
   startedOnTrial: false,
 };
 
@@ -123,6 +125,7 @@ describe("createPlayer", () => {
             p_joined_on: "2026-03-02",
             p_guardian_name: "Mamá – Laura",
             p_guardian_phone: "11 5555-1234",
+            p_medical_cleared_until: "2027-03-10",
             p_started_on_trial: false,
           },
         ],
@@ -289,6 +292,7 @@ describe("updatePlayer", () => {
             birth_year: 2013,
             guardian_name: "Mamá – Laura",
             guardian_phone: "11 5555-1234",
+            medical_cleared_until: "2027-03-10",
           },
         ],
       ],

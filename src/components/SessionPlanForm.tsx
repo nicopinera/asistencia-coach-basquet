@@ -23,20 +23,17 @@ export function SessionPlanForm({ action, plan }: SessionPlanFormProps) {
   const [text, setText] = useState(plan ?? "");
 
   return (
-    <details
-      open={plan !== null}
-      className="rounded-lg border border-line-strong bg-surface p-4"
-    >
-      <summary className="cursor-pointer font-semibold">
+    <details open={plan !== null} className="border-b border-line pb-4">
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">
         Plan de la clase
       </summary>
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-2 flex flex-col gap-3">
         {/* AC2: texto plano. React escapa el contenido (no interpreta HTML) y
             whitespace-pre-line respeta los saltos de línea. */}
         {plan !== null && <p className="whitespace-pre-line">{plan}</p>}
         <form action={formAction} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="session-plan" className="font-medium">
+            <label htmlFor="session-plan" className="text-[15px] font-semibold">
               {plan === null ? "Escribí el plan" : "Editar el plan"}
             </label>
             <textarea
@@ -49,7 +46,7 @@ export function SessionPlanForm({ action, plan }: SessionPlanFormProps) {
               }}
               maxLength={MAX_PLAN_LENGTH}
               aria-describedby="session-plan-hint"
-              className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-base"
+              className="rounded-[9px] border-[1.5px] border-line-strong bg-surface px-3 py-2 text-[17px]"
             />
             <p id="session-plan-hint" className="text-sm text-muted">
               Hasta {MAX_PLAN_LENGTH} caracteres. Para borrarlo, dejalo vacío y

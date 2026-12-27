@@ -13,11 +13,14 @@ import {
 import { getCategory } from "@/data/categories";
 import { listSessions } from "@/data/sessions";
 import { createSession } from "@/data/sessions-actions";
-import { parseMonth } from "@/domain/months";
+import { parseMonth, weekday } from "@/domain/months";
 import { formatDate } from "@/domain/players";
 import { defaultDateInSeason, todayInArgentina } from "@/domain/season";
 
 type Props = PageProps<"/clubes/[clubId]/categorias/[categoryId]/clases">;
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 // Lee la URL y la base (datos del request): va dentro de <Suspense>.
 async function Sessions({ params, searchParams }: Props) {
@@ -58,7 +61,7 @@ async function Sessions({ params, searchParams }: Props) {
           <LinkList
             items={sessions.map((session) => ({
               href: `${basePath}/${session.id}`,
-              label: formatDate(session.held_on),
+              label: `${capitalize(weekday(session.held_on))} ${formatDate(session.held_on)}`,
               // US-306 AC4: cuáles tienen plan.
               detail:
                 session.plan === null
