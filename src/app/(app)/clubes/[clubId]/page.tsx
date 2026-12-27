@@ -96,6 +96,12 @@ async function ClubDetail({
             pendingLabel="Creando…"
             variant="secondary"
           />
+          <Link
+            href={`/clubes/${club.id}/jugadores`}
+            className="flex min-h-11 items-center self-start"
+          >
+            Ver todos los jugadores del club
+          </Link>
           {/* US-205: el año anterior tiene que existir en el rango de temporadas. */}
           {year > MIN_SEASON_YEAR && (
             <Link
