@@ -10,7 +10,10 @@ async function LinkError({
   const { error } = await searchParams;
   if (error !== "link-invalido") return null;
   return (
-    <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-red-800">
+    <p
+      role="alert"
+      className="rounded-[9px] bg-warning-tint px-3 py-2 font-semibold text-danger"
+    >
       El enlace no es válido o ya venció. Ingresá con tu email y contraseña, o
       pedí uno nuevo.
     </p>

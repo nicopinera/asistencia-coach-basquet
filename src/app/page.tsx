@@ -9,14 +9,14 @@ async function Actions() {
   const email = await getCurrentUserEmail();
   if (email) {
     return (
-      <Link href="/clubes" className={buttonClasses()}>
+      <Link href="/clubes" className={buttonClasses("onAccent")}>
         Ir a mis clubes
       </Link>
     );
   }
   return (
     <>
-      <Link href="/registro" className={buttonClasses()}>
+      <Link href="/registro" className={buttonClasses("onAccent")}>
         Crear cuenta
       </Link>
       <Link href="/login" className={buttonClasses("onDark")}>
@@ -45,15 +45,15 @@ const FEATURES = [
 export default function LandingPage() {
   return (
     <>
-      <section className="bg-foreground px-6 pb-12 pt-16 text-background">
+      <section className="bg-accent px-6 pb-12 pt-14 text-white">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
           <Logo size={48} />
-          <h1 className="font-display text-5xl font-bold uppercase leading-none tracking-wide">
+          <h1 className="text-5xl leading-none">
             Asistencia a
             <br />
             Entrenamientos
           </h1>
-          <p className="max-w-xl text-lg text-stone-300">
+          <p className="max-w-xl text-lg">
             Bienvenido, entrenador. Dejá la planilla de Excel: tomá asistencia
             en tus clases de básquet y obtené las estadísticas de tus planteles
             sin hacer cuentas.
@@ -63,16 +63,16 @@ export default function LandingPage() {
               <Actions />
             </Suspense>
           </div>
-          <Link href="/guia" className="self-start text-stone-300">
+          <Link href="/guia" className="self-start text-white">
             ¿Primera vez? Mirá la guía de uso
           </Link>
         </div>
       </section>
-      <main className="mx-auto grid w-full max-w-3xl gap-4 px-6 py-10 sm:grid-cols-3">
+      <main className="mx-auto grid w-full max-w-3xl gap-4 px-6 py-10 sm:grid-cols-3 sm:gap-8">
         {FEATURES.map((feature) => (
           <article
             key={feature.title}
-            className="rounded-lg border border-line bg-surface p-4"
+            className="border-t-[1.5px] border-foreground pt-3"
           >
             <h2 className="text-xl">{feature.title}</h2>
             <p className="text-muted">{feature.text}</p>

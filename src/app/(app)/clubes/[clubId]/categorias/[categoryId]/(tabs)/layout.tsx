@@ -103,10 +103,11 @@ export default function CategoryLayout({ params, children }: Props) {
       <Suspense fallback={<CategoryTabsPlaceholder />}>
         <Tabs params={params} />
       </Suspense>
+      {children}
 
-      {/* Plegado: se usa poco y no tiene que tapar la grilla. */}
-      <details className="rounded-lg border border-line-strong bg-surface p-4">
-        <summary className="cursor-pointer font-semibold">
+      {/* Al final y plegado: se usa poco. */}
+      <details className="border-t border-line pt-3">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">
           Configuración de la categoría
         </summary>
         <Suspense
@@ -119,7 +120,6 @@ export default function CategoryLayout({ params, children }: Props) {
           <CategorySettings params={params} />
         </Suspense>
       </details>
-      {children}
     </>
   );
 }

@@ -22,7 +22,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const MEMBERSHIP_COLUMNS =
-  "id, category_id, joined_on, left_on, player:players(id, first_name, last_name, birth_year, guardian_name, guardian_phone)";
+  "id, category_id, joined_on, left_on, player:players(id, first_name, last_name, birth_year, guardian_name, guardian_phone, medical_cleared_until)";
 
 function membership(id: string, lastName: string, firstName: string) {
   return {
@@ -120,7 +120,7 @@ describe("listClubPlayers", () => {
       [
         "select",
         [
-          "id, first_name, last_name, birth_year, guardian_name, guardian_phone",
+          "id, first_name, last_name, birth_year, guardian_name, guardian_phone, medical_cleared_until",
         ],
       ],
       ["eq", ["club_id", "club-1"]],

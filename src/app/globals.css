@@ -1,22 +1,53 @@
 @import "tailwindcss";
 
-/* Estilo "Cancha" (maqueta A). Sólo modo claro: la maqueta no definió un modo oscuro. */
+/* Diseño D (docs/diseño.md). Sólo modo claro: se usa en la cancha, con mucha luz. */
 @theme {
-  --color-background: #faf7f2; /* fondo crema */
-  --color-foreground: #1c1917; /* texto y banda oscura del encabezado */
+  --color-background: #ffffff;
+  --color-foreground: #12181b; /* texto y acción principal */
   --color-surface: #ffffff; /* tarjetas, inputs, diálogos */
-  --color-muted: #57534e; /* texto secundario */
-  --color-line: #e7e5e4; /* bordes suaves */
-  --color-line-strong: #a8a29e; /* bordes de inputs y botones secundarios */
-  --color-accent: #c2410c; /* naranja básquet: acciones principales */
-  --color-accent-strong: #9a3412; /* hover y links */
-  --color-danger: #b91c1c;
+  --color-muted: #5b6469; /* texto secundario */
+  --color-line: #e4e8ea; /* divisores entre filas */
+  --color-line-strong: #869196; /* bordes de inputs y botones secundarios */
+  --color-track: #e9edef; /* fondo de barras y selectores */
+  --color-accent: #0f5c6e; /* petróleo: presente, links, dato principal */
+  --color-accent-strong: #083f4c; /* hover de links */
+  --color-tint: #e3f0f3; /* fondo de las marcas "Nuevo" y "En prueba" */
+  --color-ball: #f07a3c; /* naranja: sólo la pelota */
+  --color-previous: #a3b0b5; /* temporada anterior en el interanual */
+  --color-warning: #8a2a12;
+  --color-warning-tint: #fde9df;
+  --color-danger: #a8231a;
+
+  --animate-drop: drop 0.9s cubic-bezier(0.5, 0.1, 0.6, 1) both;
+  --animate-sheet: sheet 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* La pelota cae y pica dos veces sobre su barra. */
+  @keyframes drop {
+    0% {
+      transform: translateY(-240px);
+    }
+    55%,
+    88%,
+    100% {
+      transform: translateY(0);
+    }
+    72% {
+      transform: translateY(-28px);
+    }
+    94% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes sheet {
+    from {
+      transform: translateY(100%);
+    }
+  }
 }
 
 /* inline: las variables de next/font se copian dentro de cada clase en vez de referenciarse. */
 @theme inline {
-  --font-sans: var(--font-barlow);
-  --font-display: var(--font-barlow-condensed);
+  --font-sans: var(--font-schibsted);
 }
 
 @layer base {
@@ -26,24 +57,96 @@
   }
 
   h1,
-  h2 {
-    font-family: var(--font-display);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    line-height: 1.1;
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 
   /* Subrayados: un link no se puede distinguir sólo por el color (accesibilidad). */
   a {
-    color: var(--color-accent-strong);
+    color: var(--color-accent);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
+  a:hover {
+    color: var(--color-accent-strong);
+  }
+
   /* Foco visible al navegar con teclado (no aparece al hacer click). */
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 3px solid var(--color-accent);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Lámina brillante: sólo para quien vino a todas. Un degradé grande que se mueve con transform. */
+  .foil {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 200%;
+    background: linear-gradient(
+      100deg,
+      #bfe9ef,
+      #ffe0c9 12%,
+      #dcd6ff 25%,
+      #c9f0dc 37%,
+      #bfe9ef 50%,
+      #ffe0c9 62%,
+      #dcd6ff 75%,
+      #c9f0dc 87%,
+      #bfe9ef
+    );
+    transform: translateX(-25%);
+    animation: foil 7s linear infinite alternate;
+  }
+
+  /* Hoja A4 de los reportes. min-height 1px menor que la página: justo la medida agrega una hoja
+     en blanco al imprimir. */
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 1123px;
+    min-height: 793px;
+    padding: 40px 48px 32px;
+    background: #fff;
+    font-size: 15px;
+    line-height: 1.4;
+    break-after: page;
+    print-color-adjust: exact;
+  }
+  .sheet:last-child {
+    break-after: auto;
+  }
+  .sheet-portrait {
+    width: 794px;
+    min-height: 1122px;
+  }
+  .sheet tr,
+  .sheet li {
+    break-inside: avoid;
+  }
+}
+
+@keyframes foil {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Quien pidió menos movimiento en el sistema ve lo mismo, quieto. También el PDF. */
+@media print, (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -1,3 +1,4 @@
+import { Tag } from "@/components/Tag";
 import type { TrialStatus } from "@/domain/trial";
 
 /** "En prueba · k de N", o null si no está en prueba (sin prueba o ya confirmado, AC4). */
@@ -17,12 +18,5 @@ export function TrialBadge({
 }) {
   const label = trialLabel(trial);
   if (!label) return null;
-  return (
-    <span
-      id={id}
-      className="self-start rounded-full border border-current px-2 py-0.5 text-xs font-semibold leading-none"
-    >
-      {label}
-    </span>
-  );
+  return <Tag id={id}>{label}</Tag>;
 }

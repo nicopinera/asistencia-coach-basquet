@@ -11,6 +11,8 @@ export type PlayerFields = {
   joinedOn: string;
   guardianName: string;
   guardianPhone: string;
+  /** US-702: vencimiento del apto médico. */
+  medicalClearedUntil: string;
   /** US-305: casilla "Viene a probar" (sólo en el alta; la edición la ignora). */
   startedOnTrial: boolean;
 };
@@ -24,6 +26,7 @@ export type PlayerInput = {
   // US-207: opcionales; null = sin dato.
   guardianName: string | null;
   guardianPhone: string | null;
+  medicalClearedUntil: string | null;
   startedOnTrial: boolean;
 };
 
@@ -59,6 +62,25 @@ export function parseGuardianPhone(
 /** "+54 (11) 5555-1234" → "tel:+541155551234": el href de un link que llama al tocarlo. */
 export function phoneHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+/** US-702 (RN-13): tiene apto si vence hoy o después. Sin fecha, no tiene. */
+export function hasMedicalClearance(
+  clearedUntil: string | null,
+  today: string,
+): boolean {
+  return clearedUntil !== null && clearedUntil >= today;
+}
+
+/** El apto en palabras. `ok` = al día. */
+export function medicalStatus(
+  clearedUntil: string | null,
+  today: string,
+): { ok: boolean; label: string } {
+  if (clearedUntil === null) return { ok: false, label: "Sin apto" };
+  return hasMedicalClearance(clearedUntil, today)
+    ? { ok: true, label: `Apto al día hasta el ${formatDate(clearedUntil)}` }
+    : { ok: false, label: `Apto vencido el ${formatDate(clearedUntil)}` };
 }
 
 export type PlayerInputResult =
@@ -175,6 +197,12 @@ export function parsePlayerInput(
   }
   const phone = parseGuardianPhone(fields.guardianPhone);
   if (!phone.ok) return phone;
+  if (
+    fields.medicalClearedUntil !== "" &&
+    !isValidIsoDate(fields.medicalClearedUntil)
+  ) {
+    return { ok: false, error: "El vencimiento del apto no es válido." };
+  }
 
   return {
     ok: true,
@@ -185,6 +213,7 @@ export function parsePlayerInput(
       joinedOn: fields.joinedOn,
       guardianName: guardianName || null,
       guardianPhone: phone.phone,
+      medicalClearedUntil: fields.medicalClearedUntil || null,
       startedOnTrial: fields.startedOnTrial,
     },
   };

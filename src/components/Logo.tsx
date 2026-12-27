@@ -1,18 +1,19 @@
-// Pelota de básquet: decorativa, el nombre de la app va siempre al lado en texto.
+// Pelota de básquet: decorativa, el dato o el nombre de la app va siempre al lado en texto.
 export function Logo({ size = 24 }: { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.7"
       aria-hidden="true"
-      className="shrink-0 text-accent"
+      className="shrink-0 fill-ball stroke-foreground"
     >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M2 12h20M12 2v20M5 5c3 3 3 11 0 14M19 5c-3 3-3 11 0 14" />
+      <circle cx="12" cy="12" r="10.5" />
+      <path
+        fill="none"
+        d="M1.5 12h21M12 1.5v21M5 4.6c3.2 3.4 3.2 11.4 0 14.8M19 4.6c-3.2 3.4-3.2 11.4 0 14.8"
+      />
     </svg>
   );
 }

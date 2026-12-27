@@ -1,17 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { buttonClasses } from "@/components/Button";
 import { DateForm } from "@/components/DateForm";
 import { DeleteButton } from "@/components/DeleteButton";
+import { Icon } from "@/components/Icons";
+import { Jersey, PlayerCard } from "@/components/PlayerCard";
 import { PlayerForm } from "@/components/PlayerForm";
 import {
   FieldSkeleton,
   LoadingRegion,
   SkeletonBlock,
 } from "@/components/Skeleton";
+import { Tag } from "@/components/Tag";
 import { TrialBadge } from "@/components/TrialBadge";
 import type { Category } from "@/data/categories";
+import { getMonthGrid } from "@/data/attendances";
 import { getCategory } from "@/data/categories";
+import { getClub } from "@/data/clubs";
 import { getMembership, listPlayers, type Membership } from "@/data/players";
 import {
   deletePlayer,
@@ -19,8 +25,17 @@ import {
   rejoinPlayer,
   updatePlayer,
 } from "@/data/players-actions";
+import { getMonthRanking } from "@/data/stats";
 import { getTrialStatuses } from "@/data/trial";
-import { addDays, formatDate, phoneHref } from "@/domain/players";
+import { heldSessions } from "@/domain/grid";
+import { monthName, parseMonth } from "@/domain/months";
+import {
+  addDays,
+  formatDate,
+  medicalStatus,
+  phoneHref,
+} from "@/domain/players";
+import { isPerfect } from "@/domain/stats";
 import type { TrialStatus } from "@/domain/trial";
 import { defaultDateInSeason, todayInArgentina } from "@/domain/season";
 
@@ -49,8 +64,8 @@ async function MembershipStatus({
 
   if (!membership.left_on) {
     return (
-      <section className="flex flex-col gap-3">
-        <h3 className="text-xl">Dar de baja</h3>
+      <section className="flex flex-col gap-3 border-t border-line pt-5">
+        <h2 className="text-xl">Dar de baja</h2>
         <p className="text-sm text-muted">
           Si dejó de venir. Deja de aparecer en el plantel y en las clases, pero
           su historial se conserva.
@@ -59,7 +74,7 @@ async function MembershipStatus({
         {trial?.status === "trial" && (
           <p
             role="note"
-            className="rounded-lg border border-line-strong bg-background p-3 font-semibold"
+            className="rounded-[9px] bg-tint px-3 py-2 font-semibold"
           >
             Está en prueba: no cuenta como abandono
           </p>
@@ -86,10 +101,10 @@ async function MembershipStatus({
   const firstPossible = latest(addDays(membership.left_on, 1), seasonStart);
 
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-xl">
+    <section className="flex flex-col gap-3 border-t border-line pt-5">
+      <h2 className="text-xl">
         Dado de baja el {formatDate(membership.left_on)}
-      </h3>
+      </h2>
       {alreadyBack ? (
         <p className="text-sm text-muted">
           Ya volvió a la categoría: está en el plantel con otra fecha de alta.
@@ -137,43 +152,97 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
 
   const { player } = membership;
   const fullName = `${player.first_name} ${player.last_name}`;
-  const trial = (await getTrialStatuses([player.id]))[player.id];
+  const today = todayInArgentina();
+  const month = parseMonth(undefined, category.season_year, today);
+  const [trials, ranking, grid, club] = await Promise.all([
+    getTrialStatuses([player.id]),
+    getMonthRanking(category.id, month),
+    getMonthGrid(category.id, month),
+    getClub(clubId),
+  ]);
+  const trial = trials[player.id];
+  const stat = ranking.find((row) => row.player_id === player.id);
+  const held = heldSessions(grid, today).length;
+  const medical = medicalStatus(player.medical_cleared_until, today);
 
   return (
-    <section className="flex flex-col gap-4">
-      <Link href={`/clubes/${clubId}/categorias/${categoryId}/jugadores`}>
-        ← Volver al plantel
+    <article className="mx-auto flex w-full max-w-xl flex-col gap-6">
+      <Link
+        href={`/clubes/${clubId}/categorias/${categoryId}/jugadores`}
+        className="-ml-3 flex min-h-11 items-center gap-1 self-start pr-3 font-semibold"
+      >
+        <Icon name="left" />
+        {category.name}
+        {club && <span className="font-normal">· {club.name}</span>}
       </Link>
-      <h2 className="text-2xl">Editar a {fullName}</h2>
-      <TrialBadge trial={trial} />
+      <header className="flex items-center gap-5">
+        {stat && isPerfect(stat, held) ? (
+          <PlayerCard
+            firstName={player.first_name}
+            lastName={player.last_name}
+          />
+        ) : (
+          <span className="flex size-28 shrink-0 items-center justify-center rounded-[10px] bg-tint">
+            <Jersey
+              firstName={player.first_name}
+              lastName={player.last_name}
+              size={76}
+            />
+          </span>
+        )}
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h1 className="text-[28px] [overflow-wrap:anywhere]">{fullName}</h1>
+          <span className="flex flex-wrap gap-1.5">
+            <TrialBadge trial={trial} />
+            {membership.left_on ? (
+              <Tag tone="neutral">Baja {formatDate(membership.left_on)}</Tag>
+            ) : (
+              <Tag tone={medical.ok ? "info" : "warning"}>{medical.label}</Tag>
+            )}
+          </span>
+          {stat && stat.applicable > 0 && (
+            <p className="leading-tight">
+              <strong className="text-3xl font-semibold text-accent">
+                {stat.present} de {stat.applicable}
+              </strong>
+              <br />
+              <span className="text-muted">clases en {monthName(month)}</span>
+            </p>
+          )}
+        </div>
+      </header>
       {/* AC3: tocar el teléfono abre el marcador del celular. */}
       {player.guardian_phone && (
-        <p>
-          Contacto{player.guardian_name && `: ${player.guardian_name}`} ·{" "}
-          <a href={phoneHref(player.guardian_phone)}>{player.guardian_phone}</a>
-        </p>
+        <a href={phoneHref(player.guardian_phone)} className={buttonClasses()}>
+          <Icon name="phone" />
+          Llamar a {player.guardian_name ?? "la familia"}
+        </a>
       )}
-      <p className="text-sm text-muted">
-        El nombre, el año de nacimiento y el contacto son de la persona: el
-        cambio se ve en todas sus categorías. La fecha de alta es sólo de esta
-        categoría.
-      </p>
-      <PlayerForm
-        action={updatePlayer.bind(null, membership.id)}
-        seasonYear={category.season_year}
-        defaults={{
-          firstName: player.first_name,
-          lastName: player.last_name,
-          birthYear: player.birth_year?.toString() ?? "",
-          joinedOn: membership.joined_on,
-          guardianName: player.guardian_name ?? "",
-          guardianPhone: player.guardian_phone ?? "",
-          // La marca "Viene a probar" es del alta: la edición no la muestra ni la cambia.
-          startedOnTrial: false,
-        }}
-        submitLabel="Guardar cambios"
-        pendingLabel="Guardando…"
-      />
+
+      <section className="flex flex-col gap-4 border-t border-line pt-5">
+        <h2 className="text-xl">Datos</h2>
+        <p className="text-sm text-muted">
+          Los datos son de la persona: el cambio se ve en todas sus categorías.
+          La fecha de alta es sólo de esta categoría.
+        </p>
+        <PlayerForm
+          action={updatePlayer.bind(null, membership.id)}
+          seasonYear={category.season_year}
+          defaults={{
+            firstName: player.first_name,
+            lastName: player.last_name,
+            birthYear: player.birth_year?.toString() ?? "",
+            joinedOn: membership.joined_on,
+            guardianName: player.guardian_name ?? "",
+            guardianPhone: player.guardian_phone ?? "",
+            medicalClearedUntil: player.medical_cleared_until ?? "",
+            // La marca "Viene a probar" es del alta: la edición no la muestra ni la cambia.
+            startedOnTrial: false,
+          }}
+          submitLabel="Guardar cambios"
+          pendingLabel="Guardando…"
+        />
+      </section>
 
       <MembershipStatus
         membership={membership}
@@ -181,22 +250,24 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
         trial={trial}
       />
 
-      {/* AC4 de US-203: confirmación simple (sin escribir el nombre). US-304: con asistencias la
+      <div className="border-t border-line pt-5">
+        {/* AC4 de US-203: confirmación simple (sin escribir el nombre). US-304: con asistencias la
           base lo rechaza (RN-05) y la acción muestra "Tiene asistencias: dalo de baja". */}
-      <DeleteButton
-        action={deletePlayer.bind(null, membership.id)}
-        triggerLabel="Eliminar jugador"
-        title={`Eliminar a ${fullName}`}
-        description="Se quita de esta categoría. Si no está en otra categoría del club, también se borra del club. Usalo para corregir errores de carga: si ya tiene asistencias no se puede eliminar. Si dejó de venir, dalo de baja."
-      />
-    </section>
+        <DeleteButton
+          action={deletePlayer.bind(null, membership.id)}
+          triggerLabel="Eliminar jugador"
+          title={`Eliminar a ${fullName}`}
+          description="Se quita de esta categoría. Si no está en otra categoría del club, también se borra del club. Usalo para corregir errores de carga: si ya tiene asistencias no se puede eliminar. Si dejó de venir, dalo de baja."
+        />
+      </div>
+    </article>
   );
 }
 
 // Forma de la edición (volver, título y formulario) mientras llegan los datos.
 function EditPlayerSkeleton() {
   return (
-    <LoadingRegion className="flex flex-col gap-4">
+    <LoadingRegion className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <SkeletonBlock className="h-5 w-40" />
       <SkeletonBlock className="h-8 w-64 max-w-full" />
       <SkeletonBlock className="h-4 w-full" />

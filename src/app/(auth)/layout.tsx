@@ -5,15 +5,15 @@ import { Logo } from "@/components/Logo";
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <div className="bg-foreground pb-6 pt-16 text-background">
+      <div className="bg-accent pb-6 pt-12 text-white">
         <div className="mx-auto flex w-full max-w-sm flex-col gap-2 px-6">
           <Logo size={36} />
-          <p className="font-display text-3xl font-bold uppercase leading-none tracking-wide">
+          <p className="text-3xl font-semibold leading-none tracking-tight">
             Asistencia a
             <br />
             Entrenamientos
           </p>
-          <Link href="/guia" className="text-sm text-stone-300">
+          <Link href="/guia" className="text-sm text-white">
             ¿Cómo se usa? Mirá la guía
           </Link>
         </div>

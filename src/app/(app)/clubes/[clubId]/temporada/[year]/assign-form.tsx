@@ -49,14 +49,14 @@ export function AssignForm({
         required
       />
 
-      <ul className="flex flex-col gap-2">
+      <ul className="border-t-[1.5px] border-foreground">
         {rows.map((row) => {
           const id = `assign-${row.playerId}`;
           const name = `${PLAYER_FIELD}${row.playerId}`;
           return (
             <li
               key={row.playerId}
-              className="flex flex-col gap-2 rounded-lg border border-line-strong bg-surface px-4 py-3"
+              className="flex flex-col gap-2 border-b border-line py-3"
             >
               <div className="flex flex-col">
                 <span id={id} className="font-semibold">
@@ -74,7 +74,7 @@ export function AssignForm({
                   aria-labelledby={id}
                   name={name}
                   defaultValue={values[name] ?? ""}
-                  className="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-base"
+                  className="min-h-12 rounded-[9px] border-[1.5px] border-line-strong bg-surface px-3 text-[17px]"
                 >
                   {/* AC3: "No sigue" no crea pertenencia y no es una baja. */}
                   <option value="">No sigue</option>

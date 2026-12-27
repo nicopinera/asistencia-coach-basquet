@@ -16,6 +16,7 @@ function row(id: string, lastName: string, present: boolean): AttendanceRow {
       birth_year: null,
       guardian_name: null,
       guardian_phone: null,
+      medical_cleared_until: null,
     },
     present,
   };
@@ -116,5 +117,36 @@ describe("AttendanceList", () => {
     // Bug: React reseteaba el form (form.reset()) después de la acción y los destildaba.
     expect(checkbox("Álvarez, Nombre").checked).toBe(true);
     expect(checkbox("Benítez, Nombre").checked).toBe(true);
+  });
+
+  test("D: marca al que entró este mes y resume quién faltó y quién vino a todas", async () => {
+    const user = userEvent.setup();
+    const showModal = vi
+      .spyOn(HTMLDialogElement.prototype, "showModal")
+      .mockImplementation(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      });
+    render(
+      <AttendanceList
+        rows={rows}
+        action={async () => ({ saved: true })}
+        history={{
+          "p-1": ["present", "present", "present"],
+          "p-2": ["absent", "present", "present"],
+        }}
+        newPlayerIds={["p-2"]}
+      />,
+    );
+    expect(screen.getAllByText("Nuevo")).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(showModal).toHaveBeenCalled());
+    expect(screen.getByText("Faltó Nombre Benítez.")).toBeTruthy();
+    // Sólo Álvarez vino a las 4.
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelectorAll("li")).toHaveLength(1);
+    expect(dialog.querySelector("li")?.textContent).toContain("Álvarez");
+    showModal.mockRestore();
   });
 });
