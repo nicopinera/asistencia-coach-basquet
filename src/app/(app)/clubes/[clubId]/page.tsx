@@ -147,7 +147,7 @@ async function ClubDetail({
             href={`/clubes/${club.id}/jugadores`}
             className="flex min-h-11 items-center self-start"
           >
-            Ver todos los jugadores del club
+            Jugadores del club y su historial
           </Link>
           {/* US-205: el año anterior tiene que existir en el rango de temporadas. */}
           {year > MIN_SEASON_YEAR && (

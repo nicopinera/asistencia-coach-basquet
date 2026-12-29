@@ -211,6 +211,12 @@ async function EditPlayer({ params }: Pick<Props, "params">) {
           )}
         </div>
       </header>
+      <Link
+        href={`/clubes/${clubId}/jugadores/${player.id}`}
+        className={`${buttonClasses("secondary")} self-start`}
+      >
+        Ver historial
+      </Link>
       {/* AC3: tocar el teléfono abre el marcador del celular. */}
       {player.guardian_phone && (
         <a href={phoneHref(player.guardian_phone)} className={buttonClasses()}>
