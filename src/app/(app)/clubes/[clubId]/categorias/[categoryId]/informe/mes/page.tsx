@@ -43,6 +43,7 @@ async function MonthReport({ params, searchParams }: Props) {
   }
 
   const totals = presentBySession(grid);
+  const heldIds = new Set(held.map((session) => session.id));
   const byPlayer = new Map(ranking.map((row) => [row.player_id, row]));
   const rankingPages = paginate(ranking, 16, 40);
   // AC3: 25 jugadores entran en una hoja.
@@ -77,9 +78,9 @@ async function MonthReport({ params, searchParams }: Props) {
               <BallChart
                 title="Presentes por clase"
                 height={220}
-                bars={held.map((session, j) => ({
+                bars={held.map((session) => ({
                   label: `${weekday(session.held_on, "short")} ${dayOfMonth(session.held_on)}`,
-                  value: totals[j],
+                  value: totals[session.id],
                 }))}
               />
               <div className="max-w-64">
@@ -134,15 +135,16 @@ async function MonthReport({ params, searchParams }: Props) {
                         </span>
                       )}
                     </th>
-                    {/* Las clases van por fecha: las dadas son las primeras. */}
-                    {row.cells.slice(0, held.length).map((cell) => (
-                      <td
-                        key={cell.sessionId}
-                        className="[&_.size-5]:size-3.5 [&_.size-5]:rounded-[4px]"
-                      >
-                        <Mark cell={cell} />
-                      </td>
-                    ))}
+                    {row.cells
+                      .filter((cell) => heldIds.has(cell.sessionId))
+                      .map((cell) => (
+                        <td
+                          key={cell.sessionId}
+                          className="[&_.size-5]:size-3.5 [&_.size-5]:rounded-[4px]"
+                        >
+                          <Mark cell={cell} />
+                        </td>
+                      ))}
                     <td>
                       {stat?.present ?? 0} de {stat?.applicable ?? 0}
                     </td>
@@ -161,8 +163,8 @@ async function MonthReport({ params, searchParams }: Props) {
                   <th scope="row" className="text-left">
                     Presentes
                   </th>
-                  {held.map((s, j) => (
-                    <td key={s.id}>{totals[j]}</td>
+                  {held.map((s) => (
+                    <td key={s.id}>{totals[s.id]}</td>
                   ))}
                   <td>
                     {stats.present} de {stats.applicable}

@@ -132,20 +132,20 @@ describe("grilla: historial y presentes por clase", () => {
     firstClubJoinedOn: {},
   });
 
-  test("historyBefore corta en la clase abierta y respeta el orden por fecha", () => {
-    expect(historyBefore(grid, "s-3")).toEqual({ "p-1": ["na", "present"] });
+  test("historyBefore corta en la clase abierta y saltea las que están sin cargar", () => {
+    expect(historyBefore(grid, "s-3")).toEqual({ "p-1": ["present"] });
     expect(historyBefore(grid, "s-1")).toEqual({ "p-1": [] });
   });
 
   test("presentBySession", () => {
-    expect(presentBySession(grid)).toEqual([0, 1, 0]);
+    expect(presentBySession(grid)).toEqual({ "s-1": 0, "s-2": 1, "s-3": 0 });
   });
 
-  test("D-45: la clase de hoy cuenta recién con asistencia guardada; la futura, no", () => {
+  test("D-45: cuentan las que tienen algún presente; las futuras, nunca", () => {
     const ids = (today: string) => heldSessions(grid, today).map((s) => s.id);
-    expect(ids("2026-11-03")).toEqual([]); // hoy, sin tomar
-    expect(ids("2026-11-04")).toEqual(["s-1", "s-2"]); // hoy, tomada
-    expect(ids("2026-11-06")).toEqual(["s-1", "s-2", "s-3"]);
+    expect(ids("2026-11-03")).toEqual([]); // s-2 tiene presentes, pero es futura
+    expect(ids("2026-11-04")).toEqual(["s-2"]); // s-1 ya pasó, sin cargar
+    expect(ids("2026-11-06")).toEqual(["s-2"]);
   });
 });
 

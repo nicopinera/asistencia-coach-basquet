@@ -4,41 +4,48 @@ import type { RankingRow } from "@/domain/stats";
 import type { PlayerSeason } from "@/domain/trajectory";
 import { createClient } from "@/lib/supabase/server";
 
-// Lecturas de las vistas de 0012_stats_views y 0014_player_seasons. Sin "use server" a propósito. RLS oculta lo ajeno.
+// Lecturas de las vistas de estadísticas (migraciones 0012, 0014 y 0015). Sin "use server" a
+// propósito. RLS oculta lo ajeno.
 
-export type CategoryMonth = {
+/** Lo que se cuenta igual en un mes o en una temporada, de una categoría o del club. */
+export type PeriodCounts = {
+  new: number;
+  left_count: number;
+  /** Clases dadas (D-45). */
+  sessions: number;
+  present: number;
+  applicable: number;
+};
+
+/** Una temporada entera: `players` son personas distintas, no la suma de los meses. */
+export type SeasonCounts = PeriodCounts & {
+  season_year: number;
+  players: number;
+};
+
+export type CategoryMonth = PeriodCounts & {
   category_id: string;
   /** Primer día del mes, "AAAA-MM-01". */
   month: string;
   active: number;
   on_trial: number;
-  new: number;
-  left_count: number;
   dropped_trials: number;
-  sessions: number;
-  present: number;
-  applicable: number;
 };
 
-export type CategorySeason = {
+export type CategorySeason = SeasonCounts & {
   category_id: string;
   name: string;
-  season_year: number;
-  players: number;
-  new: number;
-  left_count: number;
-  sessions: number;
-  present: number;
-  applicable: number;
 };
 
-export type ClubMonth = {
+export type ClubMonth = PeriodCounts & {
   month: string;
   active: number;
-  new: number;
-  left_count: number;
-  sessions: number;
 };
+
+export type ClubSeason = SeasonCounts;
+
+const SEASON_COLUMNS =
+  "season_year, players, new, left_count, sessions, present, applicable";
 
 const CATEGORY_MONTH_COLUMNS =
   "category_id, month, active, on_trial, new, left_count, dropped_trials, sessions, present, applicable";
@@ -60,7 +67,7 @@ export async function getCategoryMonths(
 /** Ese mes en todas las categorías del entrenador, por id de categoría. */
 export async function getMonthByCategory(
   month: string,
-): Promise<Record<string, CategoryMonth>> {
+): Promise<Record<string, CategoryMonth & { players: number }>> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("category_monthly_stats")
@@ -68,7 +75,9 @@ export async function getMonthByCategory(
     .eq("season_year", Number(month.slice(0, 4)))
     .eq("month", `${month}-01`);
   if (error) throw error;
-  return Object.fromEntries(data.map((row) => [row.category_id, row]));
+  return Object.fromEntries(
+    data.map((row) => [row.category_id, { ...row, players: row.active }]),
+  );
 }
 
 export async function getClubMonths(
@@ -78,12 +87,43 @@ export async function getClubMonths(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("club_monthly_stats")
-    .select("month, active, new, left_count, sessions")
+    .select("month, active, new, left_count, sessions, present, applicable")
     .eq("club_id", clubId)
     .eq("season_year", seasonYear)
     .order("month");
   if (error) throw error;
   return data;
+}
+
+/** US-406: el club hasta `seasonYear`, de la temporada más vieja a la más nueva. */
+export async function getClubSeasons(
+  clubId: string,
+  seasonYear: number,
+): Promise<ClubSeason[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("club_season_stats")
+    .select(SEASON_COLUMNS)
+    .eq("club_id", clubId)
+    .lte("season_year", seasonYear)
+    .order("season_year");
+  if (error) throw error;
+  return data;
+}
+
+/** US-406: la temporada entera de cada categoría del club, por id de categoría. */
+export async function getSeasonByCategory(
+  clubId: string,
+  seasonYear: number,
+): Promise<Record<string, CategorySeason>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("category_season_stats")
+    .select(`category_id, name, ${SEASON_COLUMNS}`)
+    .eq("club_id", clubId)
+    .eq("season_year", seasonYear);
+  if (error) throw error;
+  return Object.fromEntries(data.map((row) => [row.category_id, row]));
 }
 
 /**
@@ -98,9 +138,7 @@ export async function getCategorySeasons(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("category_season_stats")
-    .select(
-      "category_id, name, season_year, players, new, left_count, sessions, present, applicable",
-    )
+    .select(`category_id, name, ${SEASON_COLUMNS}`)
     .eq("club_id", clubId)
     .eq("name", name)
     .lte("season_year", seasonYear)

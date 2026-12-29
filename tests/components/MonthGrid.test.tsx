@@ -24,12 +24,23 @@ const grid = buildMonthGrid({
       joined_on: "2025-01-10",
       left_on: "2026-03-14",
     },
+    // Va el 21: sin ningún presente, esa clase estaría sin cargar (D-45).
+    {
+      player: { id: "p-3", first_name: "Carla", last_name: "Cruz" },
+      joined_on: "2025-01-10",
+      left_on: null,
+    },
   ],
   attendances: [
     { session_id: "s-14", player_id: "p-1" },
     { session_id: "s-14", player_id: "p-2" },
+    { session_id: "s-21", player_id: "p-3" },
   ],
-  firstClubJoinedOn: { "p-1": "2026-03-01", "p-2": "2025-01-10" },
+  firstClubJoinedOn: {
+    "p-1": "2026-03-01",
+    "p-2": "2025-01-10",
+    "p-3": "2025-01-10",
+  },
 });
 
 const stat = (
@@ -107,6 +118,45 @@ describe("MonthGrid", () => {
     ]);
     expect(within(bruno).getByText("Baja")).toBeTruthy();
     expect(within(bruno).queryByText("Nuevo")).toBeNull();
+  });
+
+  test("D-45: una clase pasada sin presentes, en el medio, dice sin cargar y no marca faltas", () => {
+    render(
+      <MonthGrid
+        grid={buildMonthGrid({
+          month: "2026-03",
+          sessions: [
+            { id: "s-1", held_on: "2026-03-02" },
+            { id: "s-2", held_on: "2026-03-04" },
+            { id: "s-3", held_on: "2026-03-06" },
+          ],
+          memberships: [
+            {
+              player: { id: "p-1", first_name: "Ana", last_name: "Álvarez" },
+              joined_on: "2026-03-01",
+              left_on: null,
+            },
+          ],
+          attendances: [
+            { session_id: "s-1", player_id: "p-1" },
+            { session_id: "s-3", player_id: "p-1" },
+          ],
+          firstClubJoinedOn: {},
+        })}
+        ranking={[stat("p-1", 2, 2)]}
+        today="2026-03-31"
+        clubId="c-1"
+        categoryId="cat-1"
+      />,
+    );
+
+    const cells = (name: RegExp) =>
+      within(screen.getByRole("row", { name }))
+        .getAllByRole("cell")
+        .slice(0, 3)
+        .map((cell) => cell.textContent);
+    expect(cells(/Álvarez, Ana/)).toEqual(["presente", "", "presente"]);
+    expect(cells(/^Presentes/)).toEqual(["1", "sin cargar", "1"]);
   });
 
   test("US-305 AC3: una presencia de prueba se distingue y cuenta como presente", () => {
