@@ -79,18 +79,18 @@ Ahí el vacío es una falta: no hay lugar para la raya.
 
 ## Pantallas
 
-| Pantalla         | Qué responde                                                      |
-| ---------------- | ----------------------------------------------------------------- |
-| Clubes           | ¿Qué clase tengo hoy? ¿Cómo viene cada categoría?                 |
-| Club             | ¿Cuántos jugadores tengo en total? ¿Cuántos son nuevos o dejaron? |
-| Mes              | ¿Cómo vino el grupo este mes? ¿Quién a todas y quién poco?        |
-| Tomar asistencia | ¿Quién vino? Con ‹ y › se pasa a la clase de al lado              |
-| Jugadores        | ¿Quiénes son? ¿A quién le falta el apto? Un toque para llamar     |
-| Ficha            | Todos los datos de un jugador                                     |
-| Jugadores (club) | ¿En qué categoría está cada persona? Buscador por apellido        |
-| Trayectoria      | ¿Por qué categorías pasó un jugador y cuánto vino en cada una?    |
-| Estadísticas     | Mes, Año e Interanual (contra la temporada anterior)              |
-| Informes         | Hojas A4 para guardar como PDF: mes, año y listado del plantel    |
+| Pantalla         | Qué responde                                                   |
+| ---------------- | -------------------------------------------------------------- |
+| Clubes           | ¿Qué clase tengo hoy? ¿Cómo viene cada categoría?              |
+| Club             | ¿Cómo viene la temporada? También por mes e interanual         |
+| Mes              | ¿Cómo vino el grupo este mes? ¿Quién a todas y quién poco?     |
+| Tomar asistencia | ¿Quién vino? Con ‹ y › se pasa a la clase de al lado           |
+| Jugadores        | ¿Quiénes son? ¿A quién le falta el apto? Un toque para llamar  |
+| Ficha            | Todos los datos de un jugador                                  |
+| Jugadores (club) | ¿En qué categoría está cada persona? Buscador por apellido     |
+| Trayectoria      | ¿Por qué categorías pasó un jugador y cuánto vino en cada una? |
+| Estadísticas     | Mes, Año e Interanual (contra la temporada anterior)           |
+| Informes         | Hojas A4 para guardar como PDF: mes, año y listado del plantel |
 
 La toma de asistencia y la ficha no llevan las pestañas de la categoría: en el celular le sacaban
 lugar a la lista.

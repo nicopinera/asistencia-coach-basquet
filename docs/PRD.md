@@ -115,7 +115,7 @@ Estas definiciones son la base de todas las estadísticas y se usan igual en tod
 | **Prueba no continuada** en el mes M             | Una baja con fecha dentro de M de un jugador que todavía estaba en prueba. **No** es abandono.                                                                                                                                                                                                                                          |
 | **% de nuevos** en M                             | nuevos en M ÷ activos en M × 100.                                                                                                                                                                                                                                                                                                       |
 | **Abandono** en el mes M                         | Una pertenencia con `fecha_baja` dentro de M. La baja la marca el entrenador. Terminar la temporada sin pasar a otra categoría **no** es abandono. Una baja durante la prueba tampoco: es una prueba no continuada (D-29).                                                                                                              |
-| **Clases** del período                           | Clases cargadas con fecha dentro del período.                                                                                                                                                                                                                                                                                           |
+| **Clases** del período                           | Clases **dadas** con fecha dentro del período: no son futuras y tienen al menos un presente. Las demás están "sin cargar" y no cuentan (D-45).                                                                                                                                                                                          |
 | **% de asistencia** de un jugador en un período  | presentes ÷ clases del período en las que el jugador estaba activo (fecha dentro de alguna de sus pertenencias en esa categoría) × 100. Si el divisor es 0, no se muestra porcentaje.                                                                                                                                                   |
 
 ---
@@ -210,7 +210,8 @@ vuelve en septiembre.
 ### 4.3 Vistas (agregados)
 
 Creadas en `0012_stats_views.sql` (US-401), salvo `player_seasons`, de
-`0014_player_seasons.sql` (US-405).
+`0014_player_seasons.sql` (US-405), y `club_season_stats` y `held_sessions`, de
+`0015_club_season_stats.sql` (US-406).
 
 | Vista                    | Granularidad              | Contenido                                                                                           |
 | ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -219,6 +220,8 @@ Creadas en `0012_stats_views.sql` (US-401), salvo `player_seasons`, de
 | `player_attendance`      | jugador × clase aplicable | 1/0 presente, para calcular % en cualquier período.                                                 |
 | `category_season_stats`  | categoría × temporada     | jugadores distintos, nuevos, abandonos, clases y asistencia del año. Alimenta el interanual (D-46). |
 | `membership_facts`       | pertenencia               | si es nueva, si está en prueba y cuándo la completó. Base de las anteriores.                        |
+| `club_season_stats`      | club × temporada          | lo mismo que `category_season_stats`, contando **personas distintas** (US-406).                     |
+| `held_sessions`          | clase                     | sólo las clases dadas (D-45). Las demás vistas leen de acá.                                         |
 | `player_seasons`         | pertenencia               | temporada, categoría, alta, baja, presentes y clases aplicables. Alimenta la trayectoria (D-48).    |
 
 Las vistas se crean con `security_invoker = true` para que respeten RLS.
@@ -383,7 +386,7 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
 | D-42 | Periodización                            | Objetivo por categoría y mes + minutos por fundamento                        | A controlar |
 | D-43 | Monetización                             | Todo gratis por ahora; cobro futuro con Mercado Pago Suscripciones           | Confirmada  |
 | D-44 | Evaluaciones periódicas de jugadores     | Roadmap, no por ahora                                                        | Confirmada  |
-| D-45 | Clases que cuentan para el %             | Las pasadas; la de hoy, recién con asistencia guardada; las futuras, no      | A controlar |
+| D-45 | Clases que cuentan ("dadas")             | No son futuras y tienen al menos un presente; el resto, "sin cargar"         | Confirmada  |
 | D-46 | Interanual de una categoría              | Se compara con la del mismo nombre en el club, la temporada anterior         | A controlar |
 | D-47 | "Vino a todas"                           | Presente en todas las clases dadas del mes, con 4 o más                      | A controlar |
 | D-48 | Trayectoria: tramos en una categoría     | Una fila por pertenencia y, si hubo más de una, el total de la categoría     | Confirmada  |
@@ -1192,6 +1195,23 @@ Regla: la UI nunca llama a Supabase directo; el dominio no importa nada de las o
   src/app/(app)/clubes/[clubId]/jugadores/[playerId]/page.tsx
   ```
 
+#### US-406 — Resumen de temporada del club
+
+- **Prioridad:** Alta · **Dependencias:** US-404
+- **Objetivo Funcional:** entender cómo viene el club en el año sin recorrer mes por mes.
+- **Narrativa:** Como entrenador, quiero que al entrar al club se vea la temporada hasta hoy, y
+  poder pasar al mes o al interanual, para tener primero la foto completa.
+- **Criterios de Aceptación:**
+  - AC1: sin elegir nada se ve la temporada: jugadores distintos, nuevos y %, bajas, clases
+    dadas, % de asistencia, mes a mes y cada categoría.
+  - AC2: quien está en dos categorías cuenta una vez, también como nuevo.
+  - AC3: el interanual compara con la temporada anterior; si no existe, lo dice.
+  - AC4: una clase sin ningún presente no baja el porcentaje de nadie (D-45).
+- **Reglas de Negocio:** RN-08, RN-09; D-10, D-45.
+- **Entidades:** `club_season_stats`, `held_sessions`, `club_monthly_stats`.
+- **Testing Mínimo:** integración de la vista (jugador en dos categorías, baja en prueba, clase
+  sin cargar) y aislamiento entre entrenadores.
+
 ---
 
 ### Hito 5 — Lanzamiento (v1.0)
@@ -1967,3 +1987,11 @@ El documento se revisó cuatro veces después del primer borrador. Correcciones 
 - Los huecos se leen en las fechas de las filas; no hay una fila "Sin jugar".
 - El buscador ignora acentos: suma la extensión `unaccent` y la función `search_club_players`.
 - Migración `0014`. El Hito 6 pasa a `0015` en adelante.
+
+**Iteración 12 — después de cargar datos reales (2026-12-29):**
+
+- US-406: el club se abre en la temporada, con Mes e Interanual.
+- D-45 cambia: antes contaba toda clase pasada; ahora, sólo la que tiene al menos un presente.
+  Los porcentajes suben en los meses con clases sin cargar. Es la base para generar clases
+  repetidas (US-704).
+- Migración `0015`. El Hito 6 pasa a `0016` en adelante.
