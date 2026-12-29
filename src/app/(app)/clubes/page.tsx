@@ -121,7 +121,7 @@ async function Clubs() {
                 </Link>
               </h2>
               {own.length > 0 ? (
-                <CategoryRows categories={own} month={month} />
+                <CategoryRows categories={own} stats={month} />
               ) : (
                 <p className="py-4 text-muted">
                   Sin categorías este año.{" "}

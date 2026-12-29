@@ -2,26 +2,26 @@ import Link from "next/link";
 import { Bar } from "@/components/Bar";
 import { Icon } from "@/components/Icons";
 import type { Category } from "@/data/categories";
-import type { CategoryMonth } from "@/data/stats";
+import type { PeriodCounts } from "@/data/stats";
 import { percent, percentLabel } from "@/domain/stats";
 
-/** Categorías con sus jugadores activos y su asistencia en el mes. */
+/** Categorías con sus jugadores y su asistencia en el período (mes o temporada). */
 export function CategoryRows({
   categories,
-  month,
+  stats: byCategory,
   detailed = false,
 }: {
   categories: Category[];
-  /** Por id de categoría (getMonthByCategory). */
-  month: Record<string, CategoryMonth>;
-  /** US-404: suma nuevos, los que dejaron y clases del mes. */
+  /** Por id de categoría (getMonthByCategory o getSeasonByCategory). */
+  stats: Record<string, PeriodCounts & { players: number }>;
+  /** US-404: suma nuevos, los que dejaron y clases. */
   detailed?: boolean;
 }) {
   return (
     <ul>
       {categories.map((category) => {
-        const stats = month[category.id];
-        const active = stats?.active ?? 0;
+        const stats = byCategory[category.id];
+        const players = stats?.players ?? 0;
         const value = percent(stats?.present ?? 0, stats?.applicable ?? 0);
         return (
           <li key={category.id}>
@@ -34,7 +34,7 @@ export function CategoryRows({
                   {category.name}
                 </strong>
                 <span className="text-sm text-muted">
-                  {active} {active === 1 ? "jugador" : "jugadores"}
+                  {players} {players === 1 ? "jugador" : "jugadores"}
                   {detailed &&
                     stats &&
                     ` · ${stats.new} ${stats.new === 1 ? "nuevo" : "nuevos"} · ${stats.left_count} ${stats.left_count === 1 ? "dejó" : "dejaron"} · ${stats.sessions} ${stats.sessions === 1 ? "clase" : "clases"}`}
@@ -42,7 +42,7 @@ export function CategoryRows({
               </span>
               <Bar value={value} />
               <span className="text-right font-semibold">
-                <span className="sr-only">Asistencia del mes: </span>
+                <span className="sr-only">Asistencia: </span>
                 {percentLabel(value)}
               </span>
               <span className="text-muted">

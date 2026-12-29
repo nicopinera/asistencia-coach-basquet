@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import type { CategoryMonth, CategorySeason } from "@/data/stats";
+import type { PeriodCounts, SeasonCounts } from "@/data/stats";
 import { monthName } from "@/domain/months";
 import { formatDate } from "@/domain/players";
 import { percent, percentLabel, signed, sumBy } from "@/domain/stats";
@@ -21,8 +21,8 @@ export function MonthsTable({
   months,
   season,
 }: {
-  months: CategoryMonth[];
-  season: CategorySeason;
+  months: (PeriodCounts & { month: string; active: number })[];
+  season: SeasonCounts;
 }) {
   return (
     <Table>
@@ -75,11 +75,11 @@ export function MonthsTable({
   );
 }
 
-const attendance = (s: CategorySeason) => percent(s.present, s.applicable);
+const attendance = (s: SeasonCounts) => percent(s.present, s.applicable);
 
 /** Interanual: las últimas temporadas, y el cambio de la última contra la anterior. */
-export function SeasonsTable({ seasons }: { seasons: CategorySeason[] }) {
-  const rows: [string, (s: CategorySeason) => number | null, string][] = [
+export function SeasonsTable({ seasons }: { seasons: SeasonCounts[] }) {
+  const rows: [string, (s: SeasonCounts) => number | null, string][] = [
     ["Jugadores en el año", (s) => s.players, ""],
     ["Nuevos", (s) => s.new, ""],
     ["Dejaron", (s) => s.left_count, ""],

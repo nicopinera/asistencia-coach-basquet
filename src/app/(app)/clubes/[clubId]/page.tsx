@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BallChart } from "@/components/BallChart";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CategoryRows } from "@/components/CategoryRows";
 import { DeleteButton } from "@/components/DeleteButton";
-import { BigNumber, Kpis } from "@/components/Kpis";
 import { MonthPicker } from "@/components/MonthPicker";
 import { NameForm } from "@/components/NameForm";
 import { SeasonPicker } from "@/components/SeasonPicker";
+import { Segmented } from "@/components/Segmented";
 import { TrialSessionsForm } from "@/components/TrialSessionsForm";
 import { listCategories } from "@/data/categories";
 import { createCategory } from "@/data/categories-actions";
@@ -18,15 +17,25 @@ import {
   renameClub,
   updateTrialSessions,
 } from "@/data/clubs-actions";
-import { getClubMonths, getMonthByCategory } from "@/data/stats";
-import { monthName, parseMonth } from "@/domain/months";
+import {
+  getClubMonths,
+  getClubSeasons,
+  getMonthByCategory,
+  getSeasonByCategory,
+} from "@/data/stats";
+import { parseMonth } from "@/domain/months";
 import {
   currentSeasonYear,
   MIN_SEASON_YEAR,
   parseSeasonYear,
   todayInArgentina,
 } from "@/domain/season";
-import { percent, percentLabel, sumBy, visibleMonths } from "@/domain/stats";
+import {
+  ClubInterannualStats,
+  ClubMonthsTable,
+  ClubMonthStats,
+  ClubSeasonStats,
+} from "./club-stats";
 
 type Props = PageProps<"/clubes/[clubId]">;
 
@@ -36,23 +45,31 @@ async function ClubDetail({
   searchParams,
 }: Pick<Props, "params" | "searchParams">) {
   const { clubId } = await params;
-  const { temporada, mes } = await searchParams;
+  const { temporada, mes, ver } = await searchParams;
   const today = todayInArgentina();
   const year = parseSeasonYear(temporada, currentSeasonYear());
   const month = parseMonth(mes, year, today);
+  // US-406: sin ?ver= se entra a la temporada, no al último mes.
+  const view = ver === "mes" || ver === "interanual" ? ver : "temporada";
 
   // null si no existe o es de otro entrenador (RLS lo oculta): para el usuario es lo mismo.
   // Primero el club: con un id inválido, listCategories lanzaría 22P02 en vez de dar 404.
   const club = await getClub(clubId);
   if (!club) notFound();
-  const [categories, byCategory, clubMonths] = await Promise.all([
-    listCategories(club.id, year),
-    getMonthByCategory(month),
-    getClubMonths(club.id, year),
-  ]);
+  const [categories, byCategory, clubMonths, seasons, previousMonths] =
+    await Promise.all([
+      listCategories(club.id, year),
+      view === "mes"
+        ? getMonthByCategory(month)
+        : getSeasonByCategory(club.id, year),
+      getClubMonths(club.id, year),
+      getClubSeasons(club.id, year),
+      view === "interanual" ? getClubMonths(club.id, year - 1) : [],
+    ]);
   const stats = clubMonths.find((m) => m.month.startsWith(month));
-  const chart = visibleMonths(clubMonths, today);
-  const yearSessions = sumBy(clubMonths, (m) => m.sessions);
+  // Sin categorías ese año no hay fila (y la última puede ser de una temporada anterior).
+  const season = seasons.find((s) => s.season_year === year);
+  const basePath = `/clubes/${club.id}?temporada=${year}`;
 
   return (
     <>
@@ -66,8 +83,38 @@ async function ClubDetail({
         <SeasonPicker basePath={`/clubes/${club.id}`} year={year} />
       </div>
 
-      {/* US-404: el club en el mes. Personas distintas: quien está en dos categorías cuenta una
-          vez, así que no es la suma de la lista de al lado. */}
+      {season && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Período"
+            options={[
+              {
+                href: basePath,
+                label: "Temporada",
+                active: view === "temporada",
+              },
+              {
+                href: `${basePath}&ver=mes`,
+                label: "Mes",
+                active: view === "mes",
+              },
+              {
+                href: `${basePath}&ver=interanual`,
+                label: "Interanual",
+                active: view === "interanual",
+              },
+            ]}
+          />
+          {view === "mes" && (
+            <MonthPicker
+              basePath={`${basePath}&ver=mes`}
+              month={month}
+              seasonYear={year}
+            />
+          )}
+        </div>
+      )}
+
       <div className="grid gap-x-14 gap-y-9 md:grid-cols-2">
         <section className="flex min-w-0 flex-col gap-4">
           <h2 className="border-b-[1.5px] border-foreground pb-2 text-2xl">
@@ -81,7 +128,7 @@ async function ClubDetail({
             <div className="-mt-4">
               <CategoryRows
                 categories={categories}
-                month={byCategory}
+                stats={byCategory}
                 detailed
               />
             </div>
@@ -113,40 +160,39 @@ async function ClubDetail({
           )}
         </section>
 
-        {stats && (
+        {season && (
           <section className="flex min-w-0 flex-col gap-5">
-            <MonthPicker
-              basePath={`/clubes/${club.id}?temporada=${year}`}
-              month={month}
-              seasonYear={year}
-            />
-            <BigNumber
-              value={String(stats.active)}
-              label={`${stats.active === 1 ? "jugador" : "jugadores"} en ${monthName(month)}, en ${categories.length} ${categories.length === 1 ? "categoría" : "categorías"}`}
-            />
-            <Kpis
-              items={[
-                [
-                  stats.new,
-                  `${stats.new === 1 ? "nuevo" : "nuevos"} (${percentLabel(percent(stats.new, stats.active))})`,
-                ],
-                [stats.left_count, stats.left_count === 1 ? "dejó" : "dejaron"],
-                [stats.sessions, "clases del mes"],
-                [yearSessions, "clases del año"],
-              ]}
-            />
-            {chart.length > 0 && (
-              <BallChart
-                title="Jugadores por mes"
-                bars={chart.map((m) => ({
-                  label: monthName(m.month.slice(0, 7), "short"),
-                  value: m.active,
-                }))}
+            {view === "temporada" ? (
+              <ClubSeasonStats
+                season={season}
+                months={clubMonths}
+                today={today}
               />
+            ) : view === "interanual" ? (
+              <ClubInterannualStats
+                seasons={seasons}
+                months={clubMonths}
+                previousMonths={previousMonths}
+                today={today}
+              />
+            ) : (
+              stats && (
+                <ClubMonthStats
+                  stats={stats}
+                  months={clubMonths}
+                  month={month}
+                  categories={categories.length}
+                  today={today}
+                />
+              )
             )}
           </section>
         )}
       </div>
+
+      {season && view === "temporada" && (
+        <ClubMonthsTable season={season} months={clubMonths} today={today} />
+      )}
 
       <section className="flex flex-col gap-4 border-t border-line pt-6">
         <h2 className="text-2xl">Configuración del club</h2>
