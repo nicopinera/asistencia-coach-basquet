@@ -75,6 +75,14 @@ describe("MonthGrid", () => {
     ).toBe("/clubes/c-1/categorias/cat-1/clases/s-21");
   });
 
+  test("US-405: el nombre del jugador enlaza a su trayectoria", () => {
+    renderGrid();
+
+    expect(
+      screen.getByRole("link", { name: "Álvarez, Ana" }).getAttribute("href"),
+    ).toBe("/clubes/c-1/jugadores/p-1");
+  });
+
   test("AC1 + AC2: marcas de presente, ausente, no aplica, presentes y badges", () => {
     renderGrid();
 

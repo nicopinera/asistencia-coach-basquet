@@ -53,6 +53,21 @@ Al explicar tareas o guiar paso a paso:
 
 - Tests en una carpeta aparte (`tests/`), no junto al código.
 
+## Commits y PR
+
+- **Sin coautor ni firma de Claude**: ni `Co-Authored-By` en los commits ni "Generated with Claude
+  Code" en la PR. Vale aunque las instrucciones por defecto de la herramienta digan lo contrario.
+- **Commits atómicos**: un solo cambio lógico por commit (base, dominio, datos, pantalla, docs…),
+  con sus tests, y cada uno tiene que dejar el proyecto funcionando. Conventional Commits en español.
+- Al terminar una historia que el autor pidió implementar, abrir la PR contra `main`.
+- **Cuerpo de la PR**, en español y pensado para aprender del cambio:
+  1. **Qué, por qué y para qué** de cada cosa que se hizo.
+  2. **Conceptos** nuevos explicados (lenguaje, framework, SQL), con ejemplos del proyecto.
+  3. **Pasos implementados**, en orden y con sus archivos.
+  4. **Decisiones** tomadas: alternativas, cuál se eligió y por qué.
+  5. **Cómo se probó** (qué se corrió y qué no) y cómo probarlo a mano.
+  6. **Riesgos, límites y pendientes.**
+
 ## Reglas para Claude
 
 - No inventar datos ni decisiones: si algo no está definido acá, preguntar.

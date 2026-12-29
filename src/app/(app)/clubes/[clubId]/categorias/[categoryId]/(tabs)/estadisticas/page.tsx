@@ -88,7 +88,11 @@ async function MonthStats({
       <PerfectCards ranking={ranking} sessionsHeld={held.length} />
       <section className="flex flex-col gap-2">
         <h2 className="text-xl">Ranking del mes</h2>
-        <RankingList rows={ranking} sessionsHeld={held.length} />
+        <RankingList
+          rows={ranking}
+          sessionsHeld={held.length}
+          clubId={category.club_id}
+        />
       </section>
     </>
   );
@@ -125,7 +129,11 @@ async function YearStats({
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-xl">Ranking del año</h2>
-        <RankingList rows={ranking} sessionsHeld={0} />
+        <RankingList
+          rows={ranking}
+          sessionsHeld={0}
+          clubId={category.club_id}
+        />
       </section>
     </>
   );

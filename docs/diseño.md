@@ -87,6 +87,8 @@ Ahí el vacío es una falta: no hay lugar para la raya.
 | Tomar asistencia | ¿Quién vino? Con ‹ y › se pasa a la clase de al lado              |
 | Jugadores        | ¿Quiénes son? ¿A quién le falta el apto? Un toque para llamar     |
 | Ficha            | Todos los datos de un jugador                                     |
+| Jugadores (club) | ¿En qué categoría está cada persona? Buscador por apellido        |
+| Trayectoria      | ¿Por qué categorías pasó un jugador y cuánto vino en cada una?    |
 | Estadísticas     | Mes, Año e Interanual (contra la temporada anterior)              |
 | Informes         | Hojas A4 para guardar como PDF: mes, año y listado del plantel    |
 

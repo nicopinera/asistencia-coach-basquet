@@ -40,6 +40,10 @@ const STEPS = [
     text: "En la pestaña Estadísticas elegí Mes, Año o Interanual. El interanual compara la categoría con la del mismo nombre del año anterior, así que conviene no cambiarle el nombre de un año a otro.",
   },
   {
+    title: "Mirá la trayectoria de un jugador",
+    text: "Tocá su nombre en la tabla del mes o en el ranking, o buscalo por apellido en “Ver todos los jugadores del club”, en la página del club. Ves cada categoría por la que pasó, cuándo entró, cuándo dejó y a cuántas clases vino.",
+  },
+  {
     title: "Guardá o imprimí un PDF",
     text: "“Descargar PDF” (en el mes y en las estadísticas) y “Descargar listado” (en Jugadores) arman la hoja. Tocá Guardar como PDF y, en la ventana de impresión, elegí “Guardar como PDF” como destino. El listado trae casilleros para marcar a mano.",
   },

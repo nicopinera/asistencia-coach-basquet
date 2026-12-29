@@ -80,6 +80,45 @@ export async function listClubPlayers(clubId: string): Promise<Player[]> {
   return data;
 }
 
+/** null si no existe, es ajeno (RLS), es de otro club o algún id no es un uuid. */
+export async function getClubPlayer(
+  clubId: string,
+  playerId: string,
+): Promise<Player | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("players")
+    .select(PLAYER_COLUMNS)
+    .eq("id", playerId)
+    .eq("club_id", clubId)
+    .maybeSingle();
+  if (error?.code === "22P02") return null;
+  if (error) throw error;
+  return data;
+}
+
+/** Una persona del club y sus categorías sin baja en la temporada pedida. */
+export type ClubPlayer = Pick<Player, "id" | "first_name" | "last_name"> & {
+  categories: string[];
+};
+
+/** US-405: por apellido, sin distinguir mayúsculas ni acentos. Texto vacío = todas. */
+// shortcut: la API corta en 1000 filas; si un club pasa esa cantidad de personas, paginar.
+export async function searchClubPlayers(
+  clubId: string,
+  seasonYear: number,
+  lastName: string,
+): Promise<ClubPlayer[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("search_club_players", {
+    p_club_id: clubId,
+    p_season_year: seasonYear,
+    p_last_name: lastName,
+  });
+  if (error) throw error;
+  return data;
+}
+
 // "es" ordena "Álvarez" junto a "Alvarez" y no después de la "Z" (como haría < con códigos Unicode).
 function byLastName(a: Membership, b: Membership): number {
   return (
