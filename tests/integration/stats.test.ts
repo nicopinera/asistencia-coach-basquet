@@ -5,9 +5,11 @@ import {
   getCategoryMonths,
   getCategorySeasons,
   getClubMonths,
+  getClubSeasons,
   getMonthByCategory,
   getMonthRanking,
   getPlayerTrajectory,
+  getSeasonByCategory,
   getSeasonRanking,
 } from "@/data/stats";
 import { todayInArgentina } from "@/domain/season";
@@ -135,7 +137,7 @@ describe("US-401: vistas de estadísticas", () => {
     await session(u15, "2026-03-02", [doble]);
 
     const lejano = await player(future, "Lejano", "2099-01-01");
-    await session(future, "2099-03-01", []);
+    await session(future, "2099-03-01", [lejano]);
     ids = { alvarez, viejo, vuelve, doble, lejano };
   }, 60_000);
 
@@ -185,11 +187,11 @@ describe("US-401: vistas de estadísticas", () => {
     });
   });
 
-  test("D-45: una clase futura se cuenta como clase pero no como falta", async () => {
+  test("D-45: una clase futura no cuenta, aunque tenga asistencia guardada", async () => {
     auth.client = coachA;
     const months = await getCategoryMonths(future);
 
-    expect(months[2]).toMatchObject({ active: 1, sessions: 1, applicable: 0 });
+    expect(months[2]).toMatchObject({ active: 1, sessions: 0, applicable: 0 });
   });
 
   test("D-45: la clase de hoy cuenta recién cuando se toma la asistencia", async () => {
@@ -208,14 +210,18 @@ describe("US-401: vistas de estadísticas", () => {
     const thisMonth = async () =>
       (await getCategoryMonths(u9))[Number(today.slice(5, 7)) - 1];
 
-    expect(await thisMonth()).toMatchObject({ sessions: 1, applicable: 0 });
+    expect(await thisMonth()).toMatchObject({ sessions: 0, applicable: 0 });
 
     const { error } = await coachA.rpc("set_session_attendance", {
       p_session_id: id,
       p_player_ids: [hoy],
     });
     if (error) throw error;
-    expect(await thisMonth()).toMatchObject({ present: 1, applicable: 1 });
+    expect(await thisMonth()).toMatchObject({
+      sessions: 1,
+      present: 1,
+      applicable: 1,
+    });
 
     await coachA.from("clubs").delete().eq("id", otherClub);
   });
@@ -231,7 +237,69 @@ describe("US-401: vistas de estadísticas", () => {
       new: 5,
       left_count: 1,
       sessions: 5,
+      present: 14,
+      applicable: 22,
     });
+  });
+
+  test("D-45: una clase pasada sin ningún presente está sin cargar: no es falta de nadie", async () => {
+    auth.client = coachA;
+    // En otro club: no cambia los números de los otros tests.
+    const otherClub = await insertId("clubs", { name: "Sin cargar" });
+    const u9 = await insertId("categories", {
+      club_id: otherClub,
+      name: "U9",
+      season_year: 2025,
+    });
+    const ana = await player(u9, "Ana", "2025-03-01");
+    await player(u9, "Beto", "2025-03-01");
+    await session(u9, "2025-03-03", [ana]);
+    await session(u9, "2025-03-05", []);
+
+    expect((await getCategoryMonths(u9))[2]).toMatchObject({
+      sessions: 1,
+      present: 1,
+      applicable: 2,
+    });
+    await coachA.from("clubs").delete().eq("id", otherClub);
+  });
+
+  test("US-406: la temporada del club cuenta personas distintas y suma las clases", async () => {
+    auth.client = coachA;
+    const seasons = await getClubSeasons(clubId, 2026);
+
+    expect(seasons).toEqual([
+      // Las dos personas de 2025 entraron ese año; no hubo clases.
+      {
+        season_year: 2025,
+        players: 2,
+        new: 2,
+        left_count: 0,
+        sessions: 0,
+        present: 0,
+        applicable: 0,
+      },
+      // 6 de U13 + Tarde: Doble está en las dos categorías y cuenta una vez, también como nuevo.
+      // Dejó Vuelve; Prueba no, porque se fue en la prueba.
+      {
+        season_year: 2026,
+        players: 7,
+        new: 5,
+        left_count: 1,
+        sessions: 6,
+        present: 15,
+        applicable: 27,
+      },
+    ]);
+  });
+
+  test("US-406: la temporada de cada categoría, por id", async () => {
+    auth.client = coachA;
+    const byCategory = await getSeasonByCategory(clubId, 2026);
+
+    expect(Object.keys(byCategory).sort()).toEqual([u13, u15].sort());
+    expect(byCategory[u13]).toMatchObject({ players: 6, sessions: 5 });
+    expect(byCategory[u15]).toMatchObject({ players: 2, sessions: 1 });
   });
 
   test("getMonthByCategory trae ese mes de cada categoría de la temporada", async () => {
@@ -385,6 +453,8 @@ describe("US-401: vistas de estadísticas", () => {
     expect(await getCategoryMonths(u13)).toEqual([]);
     expect(await getClubMonths(clubId, 2026)).toEqual([]);
     expect(await getMonthByCategory("2026-03")).toEqual({});
+    expect(await getClubSeasons(clubId, 2026)).toEqual([]);
+    expect(await getSeasonByCategory(clubId, 2026)).toEqual({});
     expect(await getCategorySeasons(clubId, "U13", 2026)).toEqual([]);
     expect(await getMonthRanking(u13, "2026-03")).toEqual([]);
     expect(await getPlayerTrajectory(ids.viejo)).toEqual([]);

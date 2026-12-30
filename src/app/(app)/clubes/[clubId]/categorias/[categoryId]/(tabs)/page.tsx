@@ -122,9 +122,9 @@ async function Month({ params, searchParams }: Props) {
               {held.length > 0 && (
                 <BallChart
                   title="Presentes por clase"
-                  bars={held.map((session, i) => ({
+                  bars={held.map((session) => ({
                     label: String(dayOfMonth(session.held_on)),
-                    value: totals[i],
+                    value: totals[session.id],
                   }))}
                 />
               )}

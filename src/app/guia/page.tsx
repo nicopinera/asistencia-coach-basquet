@@ -33,15 +33,19 @@ const STEPS = [
   },
   {
     title: "Revisá el mes",
-    text: "Al entrar a la categoría ves el mes: el porcentaje de asistencia, quiénes vinieron a todas y quiénes menos, y la tabla clase por clase (cuadrado lleno si vino, raya si faltó). “Nuevo” marca a quien entró al club ese mes y “Baja” a quien dejó. Cambiá de mes con las flechas y tocá el día de una clase para corregir su asistencia.",
+    text: "Al entrar a la categoría ves el mes: el porcentaje de asistencia, quiénes vinieron a todas y quiénes menos, y la tabla clase por clase (cuadrado lleno si vino, raya si faltó). “Nuevo” marca a quien entró al club ese mes y “Baja” a quien dejó. Cambiá de mes con las flechas y tocá el día de una clase para corregir su asistencia. Una clase sin ningún presente dice “sin cargar” y no cuenta como falta de nadie.",
   },
   {
     title: "Mirá las estadísticas",
     text: "En la pestaña Estadísticas elegí Mes, Año o Interanual. El interanual compara la categoría con la del mismo nombre del año anterior, así que conviene no cambiarle el nombre de un año a otro.",
   },
   {
+    title: "Mirá el club entero",
+    text: "Al entrar al club ves la temporada hasta hoy: cuántos jugadores pasaron, cuántos son nuevos o dejaron, las clases dadas y la asistencia, en total y por categoría. Quien está en dos categorías cuenta una sola vez. Con Mes ves un mes puntual y con Interanual lo comparás con la temporada anterior.",
+  },
+  {
     title: "Mirá la trayectoria de un jugador",
-    text: "Tocá su nombre en la tabla del mes o en el ranking, o buscalo por apellido en “Ver todos los jugadores del club”, en la página del club. Ves cada categoría por la que pasó, cuándo entró, cuándo dejó y a cuántas clases vino.",
+    text: "Tocá su nombre en la tabla del mes o en el ranking, o buscalo por apellido en “Jugadores del club y su historial”, en la página del club. Ves cada categoría por la que pasó, cuándo entró, cuándo dejó y a cuántas clases vino. También podés llegar con “Ver historial”, desde la ficha del jugador.",
   },
   {
     title: "Guardá o imprimí un PDF",

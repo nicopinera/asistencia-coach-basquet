@@ -79,9 +79,9 @@ async function MonthStats({
         </div>
         <BallChart
           title="Presentes por clase"
-          bars={held.map((session, i) => ({
+          bars={held.map((session) => ({
             label: String(dayOfMonth(session.held_on)),
-            value: totals[i],
+            value: totals[session.id],
           }))}
         />
       </div>

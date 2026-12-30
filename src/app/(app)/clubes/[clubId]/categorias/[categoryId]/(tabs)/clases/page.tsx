@@ -63,10 +63,16 @@ async function Sessions({ params, searchParams }: Props) {
               href: `${basePath}/${session.id}`,
               label: `${capitalize(weekday(session.held_on))} ${formatDate(session.held_on)}`,
               // US-306 AC4: cuáles tienen plan.
-              detail:
-                session.plan === null
-                  ? "Tomar asistencia"
-                  : "Tomar asistencia · Con plan",
+              detail: [
+                session.present > 0
+                  ? `${session.present} ${session.present === 1 ? "presente" : "presentes"}`
+                  : session.held_on < today
+                    ? "Sin cargar"
+                    : "Tomar asistencia",
+                session.plan !== null && "Con plan",
+              ]
+                .filter(Boolean)
+                .join(" · "),
             }))}
           />
         )}

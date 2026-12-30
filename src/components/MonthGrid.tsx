@@ -64,9 +64,8 @@ export function MonthGrid({
   const sessionsPath = `/clubes/${clubId}/categorias/${categoryId}/clases`;
   const stats = new Map(ranking.map((row) => [row.player_id, row]));
   const totals = presentBySession(grid);
-  // D-45: a una clase que todavía no se tomó no faltó nadie.
-  const held = heldSessions(grid, today).length;
-  const isPending = (i: number) => i >= held;
+  // D-45: a una clase sin cargar no faltó nadie.
+  const heldIds = new Set(heldSessions(grid, today).map((s) => s.id));
   // sticky necesita fondo: si no, las columnas que pasan por debajo se ven a través.
   const firstColumn =
     "sticky left-0 z-10 w-44 min-w-44 border-r border-line bg-background pr-2 text-left sm:w-64 sm:border-r-0";
@@ -128,16 +127,18 @@ export function MonthGrid({
                     </strong>
                   </span>
                 </th>
-                {row.cells.map((cell, i) => (
+                {row.cells.map((cell) => (
                   <td key={cell.sessionId} className="px-1 text-center">
-                    {!isPending(i) && <Mark cell={cell} />}
+                    {heldIds.has(cell.sessionId) && <Mark cell={cell} />}
                   </td>
                 ))}
                 <td className="pl-5 max-sm:hidden">
                   <span className="grid grid-cols-[minmax(5rem,1fr)_2.75rem_3.5rem] items-center gap-3">
                     <Bar
                       value={value}
-                      shiny={stat !== undefined && isPerfect(stat, held)}
+                      shiny={
+                        stat !== undefined && isPerfect(stat, heldIds.size)
+                      }
                     />
                     <strong className="text-right font-semibold">
                       {percentLabel(value)}
@@ -156,9 +157,15 @@ export function MonthGrid({
             <th scope="row" className={`${firstColumn} h-11 font-semibold`}>
               Presentes
             </th>
-            {totals.map((total, i) => (
-              <td key={grid.sessions[i].id} className="text-center">
-                {!isPending(i) && total}
+            {grid.sessions.map(({ id, held_on }) => (
+              <td key={id} className="text-center">
+                {heldIds.has(id)
+                  ? totals[id]
+                  : held_on <= today && (
+                      <span className="text-xs font-normal text-muted">
+                        sin cargar
+                      </span>
+                    )}
               </td>
             ))}
             <td className="max-sm:hidden" />

@@ -146,36 +146,41 @@ export function buildMonthGrid({
   return { month, sessions: sortedSessions, rows };
 }
 
-/** player_id → qué hizo en las clases del mes anteriores a `sessionId`, en orden. */
+/**
+ * player_id → qué hizo en las clases del mes anteriores a `sessionId`, en orden. Saltea las que
+ * están sin cargar: a ésas no faltó nadie (D-45).
+ */
 export function historyBefore(
   grid: MonthGrid,
   sessionId: string,
 ): Record<string, GridCellStatus[]> {
   const index = grid.sessions.findIndex((session) => session.id === sessionId);
+  const present = presentBySession(grid);
   return Object.fromEntries(
     grid.rows.map((row) => [
       row.player.id,
-      row.cells.slice(0, Math.max(index, 0)).map((cell) => cell.status),
+      row.cells
+        .slice(0, Math.max(index, 0))
+        .filter((cell) => present[cell.sessionId] > 0)
+        .map((cell) => cell.status),
     ]),
   );
 }
 
-/** Presentes en cada clase, en el orden de grid.sessions. */
-export function presentBySession(grid: MonthGrid): number[] {
-  return grid.sessions.map(
-    (_, i) =>
+/** Id de clase → cuántos vinieron. Por id y no por posición: las dadas pueden no ser seguidas. */
+export function presentBySession(grid: MonthGrid): Record<string, number> {
+  return Object.fromEntries(
+    grid.sessions.map((session, i) => [
+      session.id,
       grid.rows.filter((row) => row.cells[i].status === "present").length,
+    ]),
   );
 }
 
-/**
- * Clases que cuentan para el %, igual que player_attendance (D-45): las pasadas, y la de hoy
- * recién cuando tiene asistencia guardada. Son las primeras de grid.sessions.
- */
+/** Clases dadas: las que cuentan para el %, igual que la vista held_sessions (D-45). */
 export function heldSessions(grid: MonthGrid, today: string): GridSession[] {
   const present = presentBySession(grid);
   return grid.sessions.filter(
-    (session, i) =>
-      session.held_on < today || (session.held_on === today && present[i] > 0),
+    (session) => session.held_on <= today && present[session.id] > 0,
   );
 }
